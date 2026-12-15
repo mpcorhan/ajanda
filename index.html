@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Ajanda">
+<meta name="theme-color" content="#000000">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<link rel="manifest" href="manifest.json">
+<title>Ajanda</title>
+<style>
+  :root{--bg:#fff;--line:#e2e2e2;--muted:#8a8a8a;--dim:#ececec;--today:#fff6c8;--bar:#000;}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;background:var(--bar);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;overscroll-behavior:none}
+  body{display:flex;flex-direction:column;height:100dvh;overflow:hidden;user-select:none;-webkit-user-select:none}
+  header{background:var(--bar);color:#fff;display:flex;align-items:center;gap:4px;padding:calc(env(safe-area-inset-top) + 8px) 8px 10px}
+  header .title{flex:1;font-size:21px;font-weight:600;padding-left:6px}
+  header button{background:none;border:0;color:#fff;font-size:22px;width:42px;height:40px;border-radius:10px}
+  header button:active{background:#222}
+  header .today-btn{font-size:14px;width:auto;padding:0 10px;border:1px solid #555}
+  #weekdays{display:grid;grid-template-columns:repeat(7,1fr);background:var(--bg);border-bottom:1px solid var(--line)}
+  #weekdays div{font-size:12px;color:#666;padding:6px 4px}
+  #grid{flex:1;display:grid;grid-template-columns:repeat(7,1fr);grid-template-rows:repeat(6,1fr);background:var(--bg);min-height:0}
+  .cell{border-right:1px solid var(--line);border-bottom:1px solid var(--line);padding:3px 2px;overflow:hidden;min-width:0;position:relative}
+  .cell:nth-child(7n){border-right:0}
+  .cell.out{background:var(--dim)}
+  .cell.today{background:var(--today)}
+  .cell .num{font-size:17px;color:#555;padding-left:3px;line-height:1.2}
+  .cell.today .num{font-weight:700;color:#000}
+  .cell .wk{font-size:9px;color:var(--muted);vertical-align:top;margin-left:3px}
+  .ev{font-size:11.5px;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:clip;padding:0 2px;margin-top:1px;border-radius:2px}
+  .ev.allday{color:#fff}
+  .more{font-size:10.5px;color:var(--muted);padding-left:3px}
+  nav#tabs{background:var(--bar);display:flex;padding-bottom:env(safe-area-inset-bottom)}
+  nav#tabs button{flex:1;background:none;border:0;color:#aaa;font-size:14px;padding:14px 4px 12px;border-bottom:4px solid transparent;font-weight:500;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  nav#tabs button.active{color:#fff;font-weight:700}
+  #banner{display:none;background:#ffe08a;color:#000;font-size:13px;padding:8px 10px;align-items:center;gap:8px}
+  #banner button{margin-left:auto;background:#000;color:#fff;border:0;border-radius:8px;padding:6px 10px;font-size:13px}
+  #loading{position:fixed;top:calc(env(safe-area-inset-top) + 60px);left:50%;transform:translateX(-50%);background:#000c;color:#fff;font-size:13px;padding:6px 14px;border-radius:20px;display:none;z-index:30}
+  #toast{position:fixed;bottom:calc(env(safe-area-inset-bottom) + 70px);left:50%;transform:translateX(-50%);background:#222;color:#fff;font-size:14px;padding:10px 16px;border-radius:12px;display:none;z-index:60;max-width:90vw;text-align:center}
+  .overlay{position:fixed;inset:0;background:#0006;display:none;z-index:40;align-items:flex-end}
+  .overlay.show{display:flex}
+  .sheet{background:#fff;width:100%;max-height:88dvh;overflow:auto;border-radius:16px 16px 0 0;padding:16px 16px calc(env(safe-area-inset-bottom) + 16px);user-select:text;-webkit-user-select:text}
+  .sheet h2{margin:0 0 12px;font-size:19px;display:flex;align-items:center;gap:8px}
+  .sheet h2 .x{margin-left:auto;background:#eee;border:0;border-radius:50%;width:32px;height:32px;font-size:18px}
+  .row{display:flex;gap:10px;align-items:center;padding:12px 4px;border-bottom:1px solid #eee}
+  .row .dot{width:6px;align-self:stretch;border-radius:3px}
+  .row .t{font-size:13px;color:#666;min-width:86px}
+  .row .s{font-size:16px;flex:1}
+  .btn{display:block;width:100%;border:0;border-radius:12px;padding:14px;font-size:16px;font-weight:600;margin-top:10px}
+  .btn.primary{background:#1a73e8;color:#fff}
+  .btn.danger{background:#fdecea;color:#c5221f}
+  .btn.plain{background:#f1f1f1;color:#222}
+  label.f{display:block;font-size:13px;color:#666;margin:12px 0 4px}
+  input[type=text],input[type=date],input[type=time],select,textarea{width:100%;font-size:16px;padding:10px;border:1px solid #ccc;border-radius:10px;background:#fff;font-family:inherit}
+  textarea{min-height:70px}
+  .two{display:flex;gap:8px}
+  .two>*{flex:1}
+  .check{display:flex;align-items:center;gap:10px;font-size:16px;margin-top:14px}
+  .check input{width:22px;height:22px}
+  .cal-item{display:flex;align-items:center;gap:10px;padding:10px 2px;font-size:16px;border-bottom:1px solid #f0f0f0}
+  .cal-item input{width:22px;height:22px}
+  .cal-item .sw{width:14px;height:14px;border-radius:4px}
+  .cal-item .ord{margin-left:auto;font-size:12px;color:#1a73e8;font-weight:700}
+  .acc{font-size:13px;color:#666;margin:16px 0 4px;font-weight:600;display:flex;align-items:center}
+  .acc button{margin-left:auto;font-size:12px;border:0;background:#eee;border-radius:8px;padding:5px 9px}
+  #welcome{position:fixed;inset:0;background:#000;color:#fff;display:none;flex-direction:column;align-items:center;justify-content:center;padding:30px;text-align:center;z-index:50}
+  #welcome h1{font-size:28px;margin:10px 0}
+  #welcome p{color:#bbb;font-size:15px;line-height:1.5;max-width:320px}
+  #welcome button{background:#fff;color:#000;border:0;border-radius:24px;padding:14px 26px;font-size:16px;font-weight:600;margin-top:20px}
+  .empty{color:#888;padding:20px 4px;text-align:center}
+</style>
+</head>
+<body>
+<header>
+  <button id="prevBtn" aria-label="Önceki ay">‹</button>
+  <div class="title" id="title"></div>
+  <button id="nextBtn" aria-label="Sonraki ay">›</button>
+  <button class="today-btn" id="todayBtn">Bugün</button>
+  <button id="addBtn" aria-label="Yeni randevu">＋</button>
+  <button id="setBtn" aria-label="Ayarlar">⋮</button>
+</header>
+<div id="banner"><span id="bannerText"></span><button id="bannerBtn">Giriş yap</button></div>
+<div id="weekdays"></div>
+<div id="grid"></div>
+<nav id="tabs"></nav>
+<div id="loading">Yükleniyor…</div>
+<div id="toast"></div>
+
+<div class="overlay" id="dayOv"><div class="sheet" id="daySheet"></div></div>
+<div class="overlay" id="editOv"><div class="sheet" id="editSheet"></div></div>
+<div class="overlay" id="setOv"><div class="sheet" id="setSheet"></div></div>
+
+<div id="welcome">
+  <div style="font-size:54px">📅</div>
+  <h1>Ajanda</h1>
+  <p id="welcomeText">Google hesabınızla giriş yapın. Ajandalarınız alttaki sekmelerde tek dokunuşla açılır.</p>
+  <button id="loginBtn">Google ile giriş yap</button>
+</div>
+
+<script>
+/* ====== AYARLAR ====== */
+const CLIENT_ID = '18838990342-nar62sq0q5f1e53ib28d80av1aqfctf8.apps.googleusercontent.com';
+const DEFAULT_TAB_NAMES = ['METRAGE ATHIS', 'LIVRAISON', 'POSE BIS'];
+const MAX_TABS = 5;
+/* ===================== */
+
+const SCOPES = 'https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/calendar.calendarlist.readonly';
+const API = 'https://www.googleapis.com/calendar/v3';
+const TZ = 'Europe/Paris';
+const REDIRECT = location.origin + location.pathname;
+const DEMO = /[?&]demo/.test(location.search);
+const MONTHS = ['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
+const WD = ['PZT','SAL','ÇAR','PER','CUM','CMT','PAZ'];
+const EVENT_COLORS = {1:'#7986cb',2:'#33b679',3:'#8e24aa',4:'#e67c73',5:'#f6bf26',6:'#f4511e',7:'#039be5',8:'#616161',9:'#3f51b5',10:'#0b8043',11:'#d50000'};
+
+const $ = id => document.getElementById(id);
+const store = {
+  get(k, d){ try{ const v = localStorage.getItem('ajanda.' + k); return v ? JSON.parse(v) : d; }catch(e){ return d; } },
+  set(k, v){ try{ localStorage.setItem('ajanda.' + k, JSON.stringify(v)); }catch(e){} }
+};
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad = n => String(n).padStart(2, '0');
+const ymd = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+const parseYmd = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+const hm = d => pad(d.getHours()) + ':' + pad(d.getMinutes());
+
+let accounts = DEMO ? [{email:'demo@gmail.com', token:'x', exp:9e15}] : store.get('accounts', []);
+let tabs = store.get(DEMO ? 'demoTabs' : 'tabs', []);
+let active = store.get('active', 0);
+let calendars = [];
+let cur = new Date(); cur = new Date(cur.getFullYear(), cur.getMonth(), 1);
+let events = [];          // events shown in the grid (active tab)
+let loadSeq = 0;
+
+function toast(msg, ms = 2600){ const t = $('toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(toast._t); toast._t = setTimeout(() => t.style.display = 'none', ms); }
+function loading(on){ $('loading').style.display = on ? 'block' : 'none'; }
+function saveAccounts(){ if(!DEMO) store.set('accounts', accounts); }
+function saveTabs(){ store.set(DEMO ? 'demoTabs' : 'tabs', tabs); }
+
+/* ---------- Google girişi (yönlendirmeli, iPhone ana ekran uygulamasında çalışır) ---------- */
+function startAuth({email = null, silent = false} = {}){
+  const n = Math.random().toString(36).slice(2);
+  store.set('oauth', {n, email, silent, t: Date.now()});
+  const p = new URLSearchParams({client_id: CLIENT_ID, redirect_uri: REDIRECT, response_type: 'token',
+    scope: SCOPES, include_granted_scopes: 'true', state: n, prompt: silent ? 'none' : 'select_account'});
+  if (email) p.set('login_hint', email);
+  location.href = 'https://accounts.google.com/o/oauth2/v2/auth?' + p.toString();
+}
+
+async function handleRedirect(){
+  if (!location.hash || !location.hash.includes('state=')) return;
+  const h = new URLSearchParams(location.hash.slice(1));
+  history.replaceState(null, '', REDIRECT);
+  const st = store.get('oauth', null);
+  store.set('oauth', null);
+  if (!st || st.n !== h.get('state')) return;
+  if (h.get('error')){
+    const acc = st.email && accounts.find(a => a.email === st.email);
+    if (acc){ acc.needs = true; saveAccounts(); }
+    if (!st.silent) toast('Giriş yapılamadı (' + h.get('error') + ')');
+    return;
+  }
+  const token = h.get('access_token');
+  const exp = Date.now() + (parseInt(h.get('expires_in') || '3600', 10) - 120) * 1000;
+  try{
+    const r = await fetch(API + '/users/me/calendarList/primary', {headers:{Authorization:'Bearer ' + token}});
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const prim = await r.json();
+    const email = prim.id;
+    let acc = accounts.find(a => a.email === email);
+    if (!acc){ acc = {email}; accounts.push(acc); }
+    acc.token = token; acc.exp = exp; acc.needs = false;
+    saveAccounts();
+  }catch(e){ toast('Hesap okunamadı: ' + e.message); }
+}
+
+function refreshExpired(){
+  if (DEMO) return false;
+  const now = Date.now();
+  const tried = store.get('tried', {});
+  for (const a of accounts){
+    if (a.exp < now && !a.needs){
+      if (tried[a.email] && now - tried[a.email] < 60000){ a.needs = true; saveAccounts(); continue; }
+      tried[a.email] = now; store.set('tried', tried);
+      startAuth({email: a.email, silent: true});
+      return true;
+    }
+  }
+  return false;
+}
+
+async function api(email, path, opts = {}){
+  const a = accounts.find(x => x.email === email);
+  if (!a || !a.token || a.exp < Date.now()){
+    if (a){ a.exp = 0; saveAccounts(); }
+    refreshExpired(); updateBanner();
+    throw new Error('auth');
+  }
+  const r = await fetch(API + path, {...opts, headers:{Authorization:'Bearer ' + a.token, 'Content-Type':'application/json'}});
+  if (r.status === 401){ a.exp = 0; saveAccounts(); refreshExpired(); throw new Error('auth'); }
+  if (!r.ok){ let m = r.status + ''; try{ m = (await r.json()).error.message; }catch(e){} throw new Error(m); }
+  if (r.status === 204) return null;
+  return r.json();
+}
+
+/* ---------- Veri ---------- */
+const demoCals = [
+  {id:'d1', account:'demo@gmail.com', name:'Athis', color:'#e67c73', access:'owner'},
+  {id:'d2', account:'demo@gmail.com', name:'METRAGE ATHIS', color:'#9e69af', access:'owner'},
+  {id:'d3', account:'demo@gmail.com', name:'LIVRAISON', color:'#7986cb', access:'owner'},
+  {id:'d4', account:'demo@gmail.com', name:'POSE BIS', color:'#33b679', access:'owner'}];
+let demoEvents = null;
+function makeDemo(){
+  const y = cur.getFullYear(), m = cur.getMonth(), D = (d, h) => new Date(y, m, d, h || 0);
+  let id = 0; const ev = (cal, summary, s, e, allDay) => ({id:'e' + (++id), cal, summary,
+    start: allDay ? {date: ymd(s)} : {dateTime: s.toISOString()}, end: allDay ? {date: ymd(e)} : {dateTime: e.toISOString()}});
+  return [ev('d2','METRAGE Hamid',D(2,9),D(2,10)), ev('d2','METRAGE Quentin',D(5,14),D(5,15)), ev('d2','METRAGE Bernard',D(17,9),D(17,10)),
+    ev('d2','METRAGE Sylvie',D(17,14),D(17,15)), ev('d2','METRAGE Thomas',D(10,11),D(10,12)),
+    ev('d3','LIVRAISON Dupont',D(8),D(10),true), ev('d3','LIVRAISON Martin',D(22),D(23),true),
+    ev('d4','POSE Manuel',D(18,8),D(18,17)), ev('d4','POSE Leroy',D(23),D(26),true), ev('d1','Pauline Da',D(4,10),D(4,11))];
+}
+
+async function loadCalendars(){
+  if (DEMO){ calendars = demoCals; return; }
+  const list = [];
+  for (const a of accounts){
+    if (a.needs || !a.token || a.exp < Date.now()) continue;
+    try{
+      let pageToken = '';
+      do{
+        const res = await api(a.email, '/users/me/calendarList?maxResults=250' + (pageToken ? '&pageToken=' + pageToken : ''));
+        for (const c of res.items || []){
+          list.push({id:c.id, account:a.email, name:c.summaryOverride || c.summary, color:c.backgroundColor || '#7986cb', access:c.accessRole});
+        }
+        pageToken = res.nextPageToken || '';
+      }while(pageToken);
+    }catch(e){ if (e.message !== 'auth') toast('Ajandalar okunamadı: ' + e.message); }
+  }
+  // aynı ajanda birden fazla hesapta görünüyorsa, yazma yetkisi olanı tut
+  const rank = {owner:3, writer:2, reader:1, freeBusyReader:0};
+  const byId = {};
+  for (const c of list){ if (!byId[c.id] || rank[c.access] > rank[byId[c.id].access]) byId[c.id] = c; }
+  calendars = Object.values(byId);
+  if (calendars.length) store.set('calCache', calendars);
+}
+
+function autoTabs(){
+  if (tabs.length || !calendars.length) return;
+  const norm = s => (s || '').trim().toUpperCase();
+  for (const want of DEFAULT_TAB_NAMES){
+    const c = calendars.find(c => norm(c.name) === norm(want));
+    if (c) tabs.push({id:c.id, account:c.account, name:c.name, color:c.color});
+  }
+  saveTabs();
+}
+
+function eventRange(e){
+  if (e.start.date){ return {s: parseYmd(e.start.date), e: parseYmd(e.end.date), allDay:true}; }
+  const s = new Date(e.start.dateTime), en = new Date(e.end.dateTime);
+  const sd = new Date(s.getFullYear(), s.getMonth(), s.getDate());
+  let ed = new Date(en.getFullYear(), en.getMonth(), en.getDate());
+  if (en - ed > 0 || +ed === +sd) ed = addDays(ed, 1);
+  return {s: sd, e: ed, allDay:false, start:s, end:en};
+}
+
+async function loadEvents(){
+  const tab = tabs[active];
+  const seq = ++loadSeq;
+  if (!tab){ events = []; renderGrid(); return; }
+  const start = gridStart(), end = addDays(start, 42);
+  if (DEMO){
+    if (!demoEvents) demoEvents = makeDemo();
+    events = demoEvents.filter(e => e.cal === tab.id).map(e => ({...e, _cal: tab}));
+    renderGrid(); return;
+  }
+  loading(true);
+  try{
+    const out = [];
+    let pageToken = '';
+    do{
+      const p = new URLSearchParams({singleEvents:'true', orderBy:'startTime', maxResults:'2500',
+        timeMin: start.toISOString(), timeMax: end.toISOString(), timeZone: TZ});
+      if (pageToken) p.set('pageToken', pageToken);
+      const res = await api(tab.account, '/calendars/' + encodeURIComponent(tab.id) + '/events?' + p);
+      for (const e of res.items || []) if (e.status !== 'cancelled' && e.start) out.push({...e, _cal: tab});
+      pageToken = res.nextPageToken || '';
+    }while(pageToken);
+    if (seq !== loadSeq) return;
+    events = out;
+  }catch(e){
+    if (seq !== loadSeq) return;
+    events = [];
+    if (e.message !== 'auth') toast('Randevular okunamadı: ' + e.message);
+  }finally{ if (seq === loadSeq) loading(false); }
+  renderGrid();
+}
+
+/* ---------- Görünüm ---------- */
+function gridStart(){ const d = new Date(cur); const wd = (d.getDay() + 6) % 7; return addDays(d, -wd); }
+function isoWeek(d){ const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())); const day = t.getUTCDay() || 7; t.setUTCDate(t.getUTCDate() + 4 - day); const y0 = new Date(Date.UTC(t.getUTCFullYear(), 0, 1)); return Math.ceil(((t - y0) / 864e5 + 1) / 7); }
+function evColor(e){ return (e.colorId && EVENT_COLORS[e.colorId]) || e._cal.color || '#7986cb'; }
+
+function eventsOn(day){
+  const next = addDays(day, 1);
+  return events.filter(e => { const r = eventRange(e); return r.s < next && r.e > day; })
+    .sort((a, b) => { const ra = eventRange(a), rb = eventRange(b); if (ra.allDay !== rb.allDay) return ra.allDay ? -1 : 1; return (ra.start || ra.s) - (rb.start || rb.s); });
+}
+
+function renderGrid(){
+  $('title').textContent = MONTHS[cur.getMonth()] + ' ' + cur.getFullYear();
+  const g = $('grid'); const start = gridStart(); const todayS = ymd(new Date());
+  const cellH = g.clientHeight / 6 || 100;
+  const maxLines = Math.max(1, Math.floor((cellH - 26) / 16));
+  let html = '';
+  for (let i = 0; i < 42; i++){
+    const d = addDays(start, i);
+    const cls = ['cell']; if (d.getMonth() !== cur.getMonth()) cls.push('out'); if (ymd(d) === todayS) cls.push('today');
+    const list = eventsOn(d);
+    let inner = '<div class="num">' + d.getDate() + (i % 7 === 0 ? '<span class="wk">' + isoWeek(d) + '</span>' : '') + '</div>';
+    const shown = list.length > maxLines ? maxLines - 1 : list.length;
+    for (let k = 0; k < shown; k++){
+      const e = list[k], r = eventRange(e), c = evColor(e);
+      const multi = (r.e - r.s) > 864e5 * 1.5;
+      if (r.allDay || multi) inner += '<div class="ev allday" style="background:' + c + '">' + esc(e.summary || '(başlıksız)') + '</div>';
+      else inner += '<div class="ev" style="color:' + c + '">' + esc(e.summary || '(başlıksız)') + '</div>';
+    }
+    if (list.length > shown) inner += '<div class="more">+' + (list.length - shown) + '</div>';
+    html += '<div class="' + cls.join(' ') + '" data-d="' + ymd(d) + '">' + inner + '</div>';
+  }
+  g.innerHTML = html;
+}
+
+function renderTabs(){
+  const n = $('tabs');
+  if (!tabs.length){ n.innerHTML = '<button class="active" onclick="openSettings()">＋ Ajanda seç</button>'; return; }
+  if (active >= tabs.length) active = 0;
+  n.innerHTML = tabs.map((t, i) => '<button class="' + (i === active ? 'active' : '') + '" data-i="' + i + '" style="border-bottom-color:' + t.color + '">' + esc(t.name) + '</button>').join('');
+}
+
+function updateBanner(){
+  const bad = accounts.filter(a => a.needs);
+  const b = $('banner');
+  if (bad.length && !DEMO){ $('bannerText').textContent = bad[0].email + ' için tekrar giriş gerekli'; b.style.display = 'flex'; $('bannerBtn').onclick = () => startAuth({email: bad[0].email}); }
+  else b.style.display = 'none';
+}
+
+/* ---------- Gün listesi ---------- */
+let selDay = null;
+function openDay(ds){
+  selDay = ds; const d = parseYmd(ds);
+  const list = eventsOn(d);
+  const title = d.getDate() + ' ' + MONTHS[d.getMonth()] + ' ' + d.getFullYear();
+  let h = '<h2>' + title + '<button class="x" onclick="closeOv(\'dayOv\')">✕</button></h2>';
+  if (!list.length) h += '<div class="empty">Bu gün ' + esc(tabs[active] ? tabs[active].name : '') + ' ajandasında randevu yok.</div>';
+  for (const e of list){
+    const r = eventRange(e);
+    const t = r.allDay ? 'Tüm gün' : (hm(r.start) + ' – ' + hm(r.end));
+    h += '<div class="row" data-id="' + esc(e.id) + '"><div class="dot" style="background:' + evColor(e) + '"></div><div class="t">' + t + '</div><div class="s">' + esc(e.summary || '(başlıksız)') + (e.location ? '<div style="font-size:13px;color:#888">' + esc(e.location) + '</div>' : '') + '</div></div>';
+  }
+  h += '<button class="btn primary" id="dayAdd">＋ Yeni randevu</button>';
+  $('daySheet').innerHTML = h;
+  $('daySheet').querySelectorAll('.row').forEach(r => r.onclick = () => { const e = events.find(x => x.id === r.dataset.id); if (e) openEdit(e); });
+  $('dayAdd').onclick = () => openEdit(null, ds);
+  $('dayOv').classList.add('show');
+}
+function closeOv(id){ $(id).classList.remove('show'); }
+
+/* ---------- Randevu düzenleme ---------- */
+let editing = null;
+function writableCals(){ return calendars.filter(c => c.access === 'owner' || c.access === 'writer'); }
+function openEdit(e, ds){
+  editing = e;
+  let sd, ed, st = '09:00', et = '10:00', allDay = false;
+  if (e){
+    const r = eventRange(e); allDay = r.allDay;
+    if (allDay){ sd = ymd(r.s); ed = ymd(addDays(r.e, -1)); }
+    else { sd = ymd(r.start); ed = ymd(r.end); st = hm(r.start); et = hm(r.end); }
+  } else { sd = ed = ds || ymd(new Date()); }
+  const tab = tabs[active];
+  let calField;
+  if (e){ calField = '<div style="font-size:16px;padding:6px 0"><span style="display:inline-block;width:12px;height:12px;border-radius:3px;background:' + e._cal.color + '"></span> ' + esc(e._cal.name) + '</div>'; }
+  else {
+    const opts = writableCals();
+    const first = tabs.filter(t => opts.some(c => c.id === t.id));
+    const rest = opts.filter(c => !tabs.some(t => t.id === c.id));
+    calField = '<select id="fCal">' + first.map(c => '<option value="' + esc(c.id) + '"' + (tab && c.id === tab.id ? ' selected' : '') + '>' + esc(c.name) + '</option>').join('') +
+      rest.map(c => '<option value="' + esc(c.id) + '">' + esc(c.name) + '</option>').join('') + '</select>';
+  }
+  const h = '<h2>' + (e ? 'Randevuyu düzenle' : 'Yeni randevu') + '<button class="x" onclick="closeOv(\'editOv\')">✕</button></h2>' +
+    '<label class="f">Başlık</label><input type="text" id="fTitle" value="' + esc(e ? e.summary : '') + '" placeholder="Örn. METRAGE Dupont">' +
+    '<label class="f">Ajanda</label>' + calField +
+    '<label class="check"><input type="checkbox" id="fAll"' + (allDay ? ' checked' : '') + '> Tüm gün</label>' +
+    '<label class="f">Başlangıç</label><div class="two"><input type="date" id="fSd" value="' + sd + '"><input type="time" id="fSt" value="' + st + '"></div>' +
+    '<label class="f">Bitiş</label><div class="two"><input type="date" id="fEd" value="' + ed + '"><input type="time" id="fEt" value="' + et + '"></div>' +
+    '<label class="f">Adres</label><input type="text" id="fLoc" value="' + esc(e ? e.location : '') + '">' +
+    '<label class="f">Not</label><textarea id="fDesc">' + esc(e ? e.description : '') + '</textarea>' +
+    '<button class="btn primary" id="fSave">Kaydet</button>' +
+    (e ? '<button class="btn danger" id="fDel">Sil</button>' : '') +
+    '<button class="btn plain" onclick="closeOv(\'editOv\')">Vazgeç</button>';
+  $('editSheet').innerHTML = h;
+  const syncAll = () => { const on = $('fAll').checked; $('fSt').style.display = $('fEt').style.display = on ? 'none' : ''; };
+  $('fAll').onchange = syncAll; syncAll();
+  $('fSd').onchange = () => { if ($('fEd').value < $('fSd').value) $('fEd').value = $('fSd').value; };
+  $('fSave').onclick = saveEvent;
+  if (e) $('fDel').onclick = deleteEvent;
+  closeOv('dayOv');
+  $('editOv').classList.add('show');
+}
+
+async function saveEvent(){
+  const summary = $('fTitle').value.trim();
+  if (!summary){ toast('Başlık yazın'); return; }
+  const allDay = $('fAll').checked;
+  let sd = $('fSd').value, ed = $('fEd').value || sd, st = $('fSt').value || '09:00', et = $('fEt').value || '10:00';
+  if (ed < sd) ed = sd;
+  if (!allDay && ed === sd && et <= st){ toast('Bitiş saati başlangıçtan sonra olmalı'); return; }
+  const body = {summary, location: $('fLoc').value.trim(), description: $('fDesc').value};
+  if (allDay){ body.start = {date: sd}; body.end = {date: ymd(addDays(parseYmd(ed), 1))}; }
+  else { body.start = {dateTime: sd + 'T' + st + ':00', timeZone: TZ}; body.end = {dateTime: ed + 'T' + et + ':00', timeZone: TZ}; }
+  const cal = editing ? editing._cal : calendars.find(c => c.id === $('fCal').value);
+  if (!cal){ toast('Ajanda seçin'); return; }
+  $('fSave').disabled = true;
+  try{
+    if (DEMO){
+      const ev = {id: editing ? editing.id : 'n' + Date.now(), cal: cal.id, summary: body.summary, location: body.location, description: body.description,
+        start: allDay ? body.start : {dateTime: new Date(sd + 'T' + st).toISOString()}, end: allDay ? body.end : {dateTime: new Date(ed + 'T' + et).toISOString()}};
+      demoEvents = demoEvents.filter(x => x.id !== ev.id); demoEvents.push(ev);
+    } else if (editing){
+      await api(cal.account, '/calendars/' + encodeURIComponent(cal.id) + '/events/' + encodeURIComponent(editing.id), {method:'PATCH', body: JSON.stringify(body)});
+    } else {
+      await api(cal.account, '/calendars/' + encodeURIComponent(cal.id) + '/events', {method:'POST', body: JSON.stringify(body)});
+    }
+    closeOv('editOv'); toast('Kaydedildi ✓');
+    const ti = tabs.findIndex(t => t.id === cal.id);
+    if (ti >= 0 && ti !== active){ active = ti; store.set('active', active); renderTabs(); }
+    await loadEvents();
+  }catch(e){ if (e.message !== 'auth') toast('Kaydedilemedi: ' + e.message, 4000); }
+  finally{ const b = $('fSave'); if (b) b.disabled = false; }
+}
+
+async function deleteEvent(){
+  if (!editing) return;
+  if (!confirm('"' + (editing.summary || '') + '" silinsin mi?')) return;
+  const cal = editing._cal;
+  try{
+    if (DEMO) demoEvents = demoEvents.filter(x => x.id !== editing.id);
+    else await api(cal.account, '/calendars/' + encodeURIComponent(cal.id) + '/events/' + encodeURIComponent(editing.id), {method:'DELETE'});
+    closeOv('editOv'); toast('Silindi'); await loadEvents();
+  }catch(e){ if (e.message !== 'auth') toast('Silinemedi: ' + e.message, 4000); }
+}
+
+/* ---------- Ayarlar ---------- */
+let pick = [];
+function openSettings(){
+  pick = tabs.map(t => t.id);
+  renderSettings();
+  $('setOv').classList.add('show');
+}
+function renderSettings(){
+  let h = '<h2>Ayarlar<button class="x" onclick="closeOv(\'setOv\')">✕</button></h2>';
+  h += '<div style="font-size:14px;color:#555">Alttaki sekmelerde görünecek ajandaları seçin (en çok ' + MAX_TABS + '). Seçme sırası = sekme sırası.</div>';
+  for (const a of accounts){
+    h += '<div class="acc">' + esc(a.email) + (a.needs ? ' ⚠️' : '') + (DEMO ? '' : '<button data-rm="' + esc(a.email) + '">Çıkar</button>') + '</div>';
+    for (const c of calendars.filter(c => c.account === a.email)){
+      const idx = pick.indexOf(c.id);
+      h += '<label class="cal-item"><input type="checkbox" data-c="' + esc(c.id) + '"' + (idx >= 0 ? ' checked' : '') + '><span class="sw" style="background:' + c.color + '"></span>' + esc(c.name) + (idx >= 0 ? '<span class="ord">' + (idx + 1) + '</span>' : '') + '</label>';
+    }
+  }
+  if (!DEMO) h += '<button class="btn plain" id="addAcc">＋ Başka Google hesabı ekle</button>';
+  h += '<button class="btn primary" id="setSave">Kaydet</button>';
+  $('setSheet').innerHTML = h;
+  $('setSheet').querySelectorAll('input[data-c]').forEach(inp => inp.onchange = () => {
+    const id = inp.dataset.c;
+    if (inp.checked){ if (pick.length >= MAX_TABS){ toast('En çok ' + MAX_TABS + ' sekme'); inp.checked = false; return; } pick.push(id); }
+    else pick = pick.filter(x => x !== id);
+    renderSettings();
+  });
+  $('setSheet').querySelectorAll('button[data-rm]').forEach(b => b.onclick = () => {
+    if (!confirm(b.dataset.rm + ' hesabı bu uygulamadan çıkarılsın mı?')) return;
+    accounts = accounts.filter(a => a.email !== b.dataset.rm); saveAccounts();
+    tabs = tabs.filter(t => t.account !== b.dataset.rm); saveTabs();
+    location.reload();
+  });
+  if ($('addAcc')) $('addAcc').onclick = () => startAuth({});
+  $('setSave').onclick = () => {
+    tabs = pick.map(id => calendars.find(c => c.id === id)).filter(Boolean).map(c => ({id:c.id, account:c.account, name:c.name, color:c.color}));
+    saveTabs(); active = 0; store.set('active', 0);
+    closeOv('setOv'); renderTabs(); loadEvents();
+  };
+}
+
+/* ---------- Olaylar ---------- */
+function bind(){
+  $('weekdays').innerHTML = WD.map(w => '<div>' + w + '</div>').join('');
+  $('prevBtn').onclick = () => { cur = new Date(cur.getFullYear(), cur.getMonth() - 1, 1); renderGrid(); loadEvents(); };
+  $('nextBtn').onclick = () => { cur = new Date(cur.getFullYear(), cur.getMonth() + 1, 1); renderGrid(); loadEvents(); };
+  $('todayBtn').onclick = () => { const n = new Date(); cur = new Date(n.getFullYear(), n.getMonth(), 1); renderGrid(); loadEvents(); };
+  $('addBtn').onclick = () => openEdit(null, ymd(new Date()));
+  $('setBtn').onclick = openSettings;
+  $('loginBtn').onclick = () => startAuth({});
+  $('tabs').onclick = ev => { const b = ev.target.closest('button[data-i]'); if (!b) return; active = +b.dataset.i; store.set('active', active); renderTabs(); loadEvents(); };
+  $('grid').onclick = ev => { const c = ev.target.closest('.cell'); if (c) openDay(c.dataset.d); };
+  document.querySelectorAll('.overlay').forEach(o => o.addEventListener('click', ev => { if (ev.target === o) o.classList.remove('show'); }));
+  let sx = null, sy = null;
+  $('grid').addEventListener('touchstart', e => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, {passive:true});
+  $('grid').addEventListener('touchend', e => {
+    if (sx === null) return; const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy; sx = null;
+    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5){ (dx < 0 ? $('nextBtn') : $('prevBtn')).click(); }
+  });
+  window.addEventListener('resize', () => renderGrid());
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && accounts.length){ if (!refreshExpired()) loadEvents(); } });
+}
+
+async function init(){
+  bind();
+  if (!DEMO && CLIENT_ID.startsWith('BURAYA')){
+    $('welcomeText').textContent = 'Kurulum henüz tamamlanmadı (Google istemci kimliği eksik). Önizleme için adresin sonuna ?demo ekleyin.';
+    $('loginBtn').style.display = 'none'; $('welcome').style.display = 'flex'; return;
+  }
+  await handleRedirect();
+  if (!accounts.length){ $('welcome').style.display = 'flex'; return; }
+  if (refreshExpired()) return;
+  updateBanner();
+  calendars = store.get('calCache', []);
+  renderTabs(); renderGrid();
+  await loadCalendars();
+  autoTabs();
+  renderTabs();
+  if (!tabs.length){ openSettings(); return; }
+  await loadEvents();
+}
+init();
+</script>
+</body>
+</html>
