@@ -35,9 +35,15 @@
   .ev{font-size:11.5px;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:clip;padding:0 2px;margin-top:1px;border-radius:2px}
   .ev.allday{color:#fff}
   .more{font-size:10.5px;color:var(--muted);padding-left:3px}
-  nav#tabs{background:var(--bar);display:flex;padding-bottom:env(safe-area-inset-bottom)}
-  nav#tabs button{flex:1;background:none;border:0;color:#aaa;font-size:14px;padding:14px 4px 12px;border-bottom:4px solid transparent;font-weight:500;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  nav#tabs button.active{color:#fff;font-weight:700}
+  nav#tabs{background:var(--bar);display:flex;padding-bottom:env(safe-area-inset-bottom);overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+  nav#tabs::-webkit-scrollbar{display:none}
+  nav#tabs button{flex:1 0 auto;min-width:88px;background:none;border:0;color:#777;font-size:14px;padding:14px 12px 10px;border-bottom:4px solid #333;font-weight:500;white-space:nowrap}
+  nav#tabs button.on{color:#fff;font-weight:700;background:#1a1a1a}
+  #drawerOv{position:fixed;inset:0;background:#0007;display:none;z-index:45}
+  #drawerOv.show{display:block}
+  #drawer{position:absolute;top:0;bottom:0;left:0;width:84%;max-width:360px;background:#fff;overflow:auto;padding:calc(env(safe-area-inset-top) + 14px) 14px calc(env(safe-area-inset-bottom) + 20px);user-select:text;-webkit-user-select:text}
+  #drawer h2{margin:4px 0 6px;font-size:22px}
+  #drawer .hint{font-size:13px;color:#666;line-height:1.4}
   #banner{display:none;background:#ffe08a;color:#000;font-size:13px;padding:8px 10px;align-items:center;gap:8px}
   #banner button{margin-left:auto;background:#000;color:#fff;border:0;border-radius:8px;padding:6px 10px;font-size:13px}
   #loading{position:fixed;top:calc(env(safe-area-inset-top) + 60px);left:50%;transform:translateX(-50%);background:#000c;color:#fff;font-size:13px;padding:6px 14px;border-radius:20px;display:none;z-index:30}
@@ -63,7 +69,7 @@
   .check{display:flex;align-items:center;gap:10px;font-size:16px;margin-top:14px}
   .check input{width:22px;height:22px}
   .cal-item{display:flex;align-items:center;gap:10px;padding:10px 2px;font-size:16px;border-bottom:1px solid #f0f0f0}
-  .cal-item input{width:22px;height:22px}
+  .cal-item input{width:24px;height:24px;flex:none}
   .cal-item .sw{width:14px;height:14px;border-radius:4px}
   .cal-item .ord{margin-left:auto;font-size:12px;color:#1a73e8;font-weight:700}
   .acc{font-size:13px;color:#666;margin:16px 0 4px;font-weight:600;display:flex;align-items:center}
@@ -77,12 +83,12 @@
 </head>
 <body>
 <header>
+  <button id="menuBtn" aria-label="Ajandalar">☰</button>
   <button id="prevBtn" aria-label="Önceki ay">‹</button>
   <div class="title" id="title"></div>
   <button id="nextBtn" aria-label="Sonraki ay">›</button>
   <button class="today-btn" id="todayBtn">Bugün</button>
   <button id="addBtn" aria-label="Yeni randevu">＋</button>
-  <button id="setBtn" aria-label="Ayarlar">⋮</button>
 </header>
 <div id="banner"><span id="bannerText"></span><button id="bannerBtn">Giriş yap</button></div>
 <div id="weekdays"></div>
@@ -93,7 +99,7 @@
 
 <div class="overlay" id="dayOv"><div class="sheet" id="daySheet"></div></div>
 <div class="overlay" id="editOv"><div class="sheet" id="editSheet"></div></div>
-<div class="overlay" id="setOv"><div class="sheet" id="setSheet"></div></div>
+<div id="drawerOv"><div id="drawer"></div></div>
 
 <div id="welcome">
   <div style="font-size:54px">📅</div>
@@ -106,7 +112,6 @@
 /* ====== AYARLAR ====== */
 const CLIENT_ID = '18838990342-nar62sq0q5f1e53ib28d80av1aqfctf8.apps.googleusercontent.com';
 const DEFAULT_TAB_NAMES = ['METRAGE ATHIS', 'LIVRAISON', 'POSE BIS'];
-const MAX_TABS = 5;
 /* ===================== */
 
 const SCOPES = 'https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/calendar.calendarlist.readonly';
@@ -131,11 +136,10 @@ const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); r
 const hm = d => pad(d.getHours()) + ':' + pad(d.getMinutes());
 
 let accounts = DEMO ? [{email:'demo@gmail.com', token:'x', exp:9e15}] : store.get('accounts', []);
-let tabs = store.get(DEMO ? 'demoTabs' : 'tabs', []);
-let active = store.get('active', 0);
+let tabs = store.get(DEMO ? 'demoTabs' : 'tabs', []).map(t => ({...t, on: t.on !== false}));
 let calendars = [];
 let cur = new Date(); cur = new Date(cur.getFullYear(), cur.getMonth(), 1);
-let events = [];          // events shown in the grid (active tab)
+let events = [];          // events shown in the grid (all tabs that are on)
 let loadSeq = 0;
 
 function toast(msg, ms = 2600){ const t = $('toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(toast._t); toast._t = setTimeout(() => t.style.display = 'none', ms); }
@@ -255,7 +259,7 @@ function autoTabs(){
   const norm = s => (s || '').trim().toUpperCase();
   for (const want of DEFAULT_TAB_NAMES){
     const c = calendars.find(c => norm(c.name) === norm(want));
-    if (c) tabs.push({id:c.id, account:c.account, name:c.name, color:c.color});
+    if (c) tabs.push({id:c.id, account:c.account, name:c.name, color:c.color, on:true});
   }
   saveTabs();
 }
@@ -270,17 +274,18 @@ function eventRange(e){
 }
 
 async function loadEvents(){
-  const tab = tabs[active];
+  const onTabs = tabs.filter(t => t.on);
   const seq = ++loadSeq;
-  if (!tab){ events = []; renderGrid(); return; }
+  if (!onTabs.length){ events = []; renderGrid(); return; }
   const start = gridStart(), end = addDays(start, 42);
   if (DEMO){
     if (!demoEvents) demoEvents = makeDemo();
-    events = demoEvents.filter(e => e.cal === tab.id).map(e => ({...e, _cal: tab}));
+    events = [];
+    for (const tab of onTabs) events.push(...demoEvents.filter(e => e.cal === tab.id).map(e => ({...e, _cal: tab})));
     renderGrid(); return;
   }
   loading(true);
-  try{
+  const fetchTab = async tab => {
     const out = [];
     let pageToken = '';
     do{
@@ -291,13 +296,16 @@ async function loadEvents(){
       for (const e of res.items || []) if (e.status !== 'cancelled' && e.start) out.push({...e, _cal: tab});
       pageToken = res.nextPageToken || '';
     }while(pageToken);
-    if (seq !== loadSeq) return;
-    events = out;
-  }catch(e){
-    if (seq !== loadSeq) return;
-    events = [];
-    if (e.message !== 'auth') toast('Randevular okunamadı: ' + e.message);
-  }finally{ if (seq === loadSeq) loading(false); }
+    return out;
+  };
+  const results = await Promise.allSettled(onTabs.map(fetchTab));
+  if (seq !== loadSeq) return;
+  loading(false);
+  events = [];
+  results.forEach((r, i) => {
+    if (r.status === 'fulfilled') events.push(...r.value);
+    else if (r.reason && r.reason.message !== 'auth') toast(onTabs[i].name + ' okunamadı: ' + r.reason.message);
+  });
   renderGrid();
 }
 
@@ -338,9 +346,8 @@ function renderGrid(){
 
 function renderTabs(){
   const n = $('tabs');
-  if (!tabs.length){ n.innerHTML = '<button class="active" onclick="openSettings()">＋ Ajanda seç</button>'; return; }
-  if (active >= tabs.length) active = 0;
-  n.innerHTML = tabs.map((t, i) => '<button class="' + (i === active ? 'active' : '') + '" data-i="' + i + '" style="border-bottom-color:' + t.color + '">' + esc(t.name) + '</button>').join('');
+  if (!tabs.length){ n.innerHTML = '<button class="on" onclick="openDrawer()">☰ Ajanda seç</button>'; return; }
+  n.innerHTML = tabs.map((t, i) => '<button class="' + (t.on ? 'on' : '') + '" data-i="' + i + '" style="border-bottom-color:' + (t.on ? t.color : '#333') + '">' + esc(t.name) + '</button>').join('');
 }
 
 function updateBanner(){
@@ -357,11 +364,11 @@ function openDay(ds){
   const list = eventsOn(d);
   const title = d.getDate() + ' ' + MONTHS[d.getMonth()] + ' ' + d.getFullYear();
   let h = '<h2>' + title + '<button class="x" onclick="closeOv(\'dayOv\')">✕</button></h2>';
-  if (!list.length) h += '<div class="empty">Bu gün ' + esc(tabs[active] ? tabs[active].name : '') + ' ajandasında randevu yok.</div>';
+  if (!list.length) h += '<div class="empty">Açık ajandalarda bu gün randevu yok.</div>';
   for (const e of list){
     const r = eventRange(e);
     const t = r.allDay ? 'Tüm gün' : (hm(r.start) + ' – ' + hm(r.end));
-    h += '<div class="row" data-id="' + esc(e.id) + '"><div class="dot" style="background:' + evColor(e) + '"></div><div class="t">' + t + '</div><div class="s">' + esc(e.summary || '(başlıksız)') + (e.location ? '<div style="font-size:13px;color:#888">' + esc(e.location) + '</div>' : '') + '</div></div>';
+    h += '<div class="row" data-id="' + esc(e.id) + '"><div class="dot" style="background:' + evColor(e) + '"></div><div class="t">' + t + '</div><div class="s">' + esc(e.summary || '(başlıksız)') + '<div style="font-size:12px;color:' + e._cal.color + '">' + esc(e._cal.name) + '</div>' + (e.location ? '<div style="font-size:13px;color:#888">' + esc(e.location) + '</div>' : '') + '</div></div>';
   }
   h += '<button class="btn primary" id="dayAdd">＋ Yeni randevu</button>';
   $('daySheet').innerHTML = h;
@@ -382,7 +389,7 @@ function openEdit(e, ds){
     if (allDay){ sd = ymd(r.s); ed = ymd(addDays(r.e, -1)); }
     else { sd = ymd(r.start); ed = ymd(r.end); st = hm(r.start); et = hm(r.end); }
   } else { sd = ed = ds || ymd(new Date()); }
-  const tab = tabs[active];
+  const tab = tabs.find(t => t.on);
   let calField;
   if (e){ calField = '<div style="font-size:16px;padding:6px 0"><span style="display:inline-block;width:12px;height:12px;border-radius:3px;background:' + e._cal.color + '"></span> ' + esc(e._cal.name) + '</div>'; }
   else {
@@ -437,8 +444,8 @@ async function saveEvent(){
       await api(cal.account, '/calendars/' + encodeURIComponent(cal.id) + '/events', {method:'POST', body: JSON.stringify(body)});
     }
     closeOv('editOv'); toast('Kaydedildi ✓');
-    const ti = tabs.findIndex(t => t.id === cal.id);
-    if (ti >= 0 && ti !== active){ active = ti; store.set('active', active); renderTabs(); }
+    const tt = tabs.find(t => t.id === cal.id);
+    if (tt && !tt.on){ tt.on = true; saveTabs(); renderTabs(); }
     await loadEvents();
   }catch(e){ if (e.message !== 'auth') toast('Kaydedilemedi: ' + e.message, 4000); }
   finally{ const b = $('fSave'); if (b) b.disabled = false; }
@@ -455,44 +462,37 @@ async function deleteEvent(){
   }catch(e){ if (e.message !== 'auth') toast('Silinemedi: ' + e.message, 4000); }
 }
 
-/* ---------- Ayarlar ---------- */
-let pick = [];
-function openSettings(){
-  pick = tabs.map(t => t.id);
-  renderSettings();
-  $('setOv').classList.add('show');
-}
-function renderSettings(){
-  let h = '<h2>Ayarlar<button class="x" onclick="closeOv(\'setOv\')">✕</button></h2>';
-  h += '<div style="font-size:14px;color:#555">Alttaki sekmelerde görünecek ajandaları seçin (en çok ' + MAX_TABS + '). Seçme sırası = sekme sırası.</div>';
+/* ---------- Sol menü (ajandalar) ---------- */
+function openDrawer(){ renderDrawer(); $('drawerOv').classList.add('show'); }
+function closeDrawer(){ $('drawerOv').classList.remove('show'); renderTabs(); loadEvents(); }
+function renderDrawer(){
+  let h = '<h2>Ajandalar</h2><div class="hint">İşaretlediğiniz ajandalar alttaki çubukta sekme olur. Alttaki sekmeye dokununca o ajanda açılır / kapanır.</div>';
   for (const a of accounts){
     h += '<div class="acc">' + esc(a.email) + (a.needs ? ' ⚠️' : '') + (DEMO ? '' : '<button data-rm="' + esc(a.email) + '">Çıkar</button>') + '</div>';
-    for (const c of calendars.filter(c => c.account === a.email)){
-      const idx = pick.indexOf(c.id);
-      h += '<label class="cal-item"><input type="checkbox" data-c="' + esc(c.id) + '"' + (idx >= 0 ? ' checked' : '') + '><span class="sw" style="background:' + c.color + '"></span>' + esc(c.name) + (idx >= 0 ? '<span class="ord">' + (idx + 1) + '</span>' : '') + '</label>';
+    const list = calendars.filter(c => c.account === a.email);
+    if (!list.length) h += '<div class="hint">Ajanda bulunamadı.</div>';
+    for (const c of list){
+      const inTabs = tabs.some(t => t.id === c.id);
+      h += '<label class="cal-item"><input type="checkbox" data-c="' + esc(c.id) + '"' + (inTabs ? ' checked' : '') + ' style="accent-color:' + c.color + '"><span class="sw" style="background:' + c.color + '"></span>' + esc(c.name) + '</label>';
     }
   }
   if (!DEMO) h += '<button class="btn plain" id="addAcc">＋ Başka Google hesabı ekle</button>';
-  h += '<button class="btn primary" id="setSave">Kaydet</button>';
-  $('setSheet').innerHTML = h;
-  $('setSheet').querySelectorAll('input[data-c]').forEach(inp => inp.onchange = () => {
-    const id = inp.dataset.c;
-    if (inp.checked){ if (pick.length >= MAX_TABS){ toast('En çok ' + MAX_TABS + ' sekme'); inp.checked = false; return; } pick.push(id); }
-    else pick = pick.filter(x => x !== id);
-    renderSettings();
+  h += '<button class="btn primary" id="drawerDone">Tamam</button>';
+  $('drawer').innerHTML = h;
+  $('drawer').querySelectorAll('input[data-c]').forEach(inp => inp.onchange = () => {
+    const c = calendars.find(x => x.id === inp.dataset.c); if (!c) return;
+    if (inp.checked){ if (!tabs.some(t => t.id === c.id)) tabs.push({id:c.id, account:c.account, name:c.name, color:c.color, on:true}); }
+    else tabs = tabs.filter(t => t.id !== c.id);
+    saveTabs(); renderTabs();
   });
-  $('setSheet').querySelectorAll('button[data-rm]').forEach(b => b.onclick = () => {
+  $('drawer').querySelectorAll('button[data-rm]').forEach(b => b.onclick = () => {
     if (!confirm(b.dataset.rm + ' hesabı bu uygulamadan çıkarılsın mı?')) return;
     accounts = accounts.filter(a => a.email !== b.dataset.rm); saveAccounts();
     tabs = tabs.filter(t => t.account !== b.dataset.rm); saveTabs();
     location.reload();
   });
   if ($('addAcc')) $('addAcc').onclick = () => startAuth({});
-  $('setSave').onclick = () => {
-    tabs = pick.map(id => calendars.find(c => c.id === id)).filter(Boolean).map(c => ({id:c.id, account:c.account, name:c.name, color:c.color}));
-    saveTabs(); active = 0; store.set('active', 0);
-    closeOv('setOv'); renderTabs(); loadEvents();
-  };
+  $('drawerDone').onclick = closeDrawer;
 }
 
 /* ---------- Olaylar ---------- */
@@ -502,9 +502,10 @@ function bind(){
   $('nextBtn').onclick = () => { cur = new Date(cur.getFullYear(), cur.getMonth() + 1, 1); renderGrid(); loadEvents(); };
   $('todayBtn').onclick = () => { const n = new Date(); cur = new Date(n.getFullYear(), n.getMonth(), 1); renderGrid(); loadEvents(); };
   $('addBtn').onclick = () => openEdit(null, ymd(new Date()));
-  $('setBtn').onclick = openSettings;
+  $('menuBtn').onclick = openDrawer;
+  $('drawerOv').addEventListener('click', ev => { if (ev.target === $('drawerOv')) closeDrawer(); });
   $('loginBtn').onclick = () => startAuth({});
-  $('tabs').onclick = ev => { const b = ev.target.closest('button[data-i]'); if (!b) return; active = +b.dataset.i; store.set('active', active); renderTabs(); loadEvents(); };
+  $('tabs').onclick = ev => { const b = ev.target.closest('button[data-i]'); if (!b) return; const t = tabs[+b.dataset.i]; t.on = !t.on; saveTabs(); renderTabs(); loadEvents(); };
   $('grid').onclick = ev => { const c = ev.target.closest('.cell'); if (c) openDay(c.dataset.d); };
   document.querySelectorAll('.overlay').forEach(o => o.addEventListener('click', ev => { if (ev.target === o) o.classList.remove('show'); }));
   let sx = null, sy = null;
@@ -532,7 +533,7 @@ async function init(){
   await loadCalendars();
   autoTabs();
   renderTabs();
-  if (!tabs.length){ openSettings(); return; }
+  if (!tabs.length){ openDrawer(); return; }
   await loadEvents();
 }
 init();
