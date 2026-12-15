@@ -13,20 +13,23 @@
 <link rel="manifest" href="manifest.json">
 <title>Ajanda</title>
 <style>
-  :root{--bg:#fff;--line:#e2e2e2;--muted:#8a8a8a;--dim:#ececec;--today:#fff6c8;--bar:#000;}
+  :root{--bg:#fff;--line:#e2e2e2;--muted:#8a8a8a;--dim:#ececec;--today:#fff6c8;--bar:#000;--hour:46px}
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;height:100%;background:var(--bar);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;overscroll-behavior:none}
   body{display:flex;flex-direction:column;height:100dvh;overflow:hidden;user-select:none;-webkit-user-select:none}
-  header{background:var(--bar);color:#fff;display:flex;align-items:center;gap:4px;padding:calc(env(safe-area-inset-top) + 8px) 8px 10px}
-  header .title{flex:1;font-size:21px;font-weight:600;padding-left:6px}
-  header button{background:none;border:0;color:#fff;font-size:22px;width:42px;height:40px;border-radius:10px}
+  header{background:var(--bar);color:#fff;display:flex;align-items:center;gap:2px;padding:calc(env(safe-area-inset-top) + 8px) 6px 10px}
+  header .title{flex:1;font-size:19px;font-weight:600;padding-left:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  header button{background:none;border:0;color:#fff;font-size:22px;width:38px;height:40px;border-radius:10px;flex:none}
   header button:active{background:#222}
-  header .today-btn{font-size:14px;width:auto;padding:0 10px;border:1px solid #555}
-  #weekdays{display:grid;grid-template-columns:repeat(7,1fr);background:var(--bg);border-bottom:1px solid var(--line)}
-  #weekdays div{font-size:12px;color:#666;padding:6px 4px}
-  #grid{flex:1;display:grid;grid-template-columns:repeat(7,1fr);grid-template-rows:repeat(6,1fr);background:var(--bg);min-height:0}
+  #todayBtn{font-size:12px;font-weight:700;width:30px;height:28px;border:2px solid #fff;border-radius:6px;padding:0;margin:0 4px}
+  #main{flex:1;min-height:0;background:var(--bg);display:flex;flex-direction:column;position:relative}
+  /* ay */
+  .wd{display:grid;grid-template-columns:repeat(7,1fr);border-bottom:1px solid var(--line)}
+  .wd div{font-size:12px;color:#666;padding:6px 4px}
+  .mgrid{flex:1;display:grid;grid-template-columns:repeat(7,1fr);grid-template-rows:repeat(6,1fr);min-height:0}
   .cell{border-right:1px solid var(--line);border-bottom:1px solid var(--line);padding:3px 2px;overflow:hidden;min-width:0;position:relative}
   .cell:nth-child(7n){border-right:0}
+  .cell.we{background:#f3f0fa}
   .cell.out{background:var(--dim)}
   .cell.today{background:var(--today)}
   .cell .num{font-size:17px;color:#555;padding-left:3px;line-height:1.2}
@@ -35,70 +38,140 @@
   .ev{font-size:11.5px;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:clip;padding:0 2px;margin-top:1px;border-radius:2px}
   .ev.allday{color:#fff}
   .more{font-size:10.5px;color:var(--muted);padding-left:3px}
+  /* hafta / gün */
+  .tg{flex:1;display:flex;flex-direction:column;min-height:0}
+  .tg-head,.tg-all{display:flex;border-bottom:1px solid var(--line)}
+  .tg-gut{width:40px;flex:none}
+  .tg-dh{flex:1;text-align:center;padding:4px 0;font-size:11px;color:#666;min-width:0}
+  .tg-dh b{display:block;font-size:17px;color:#333;font-weight:500;width:30px;height:30px;line-height:30px;margin:0 auto}
+  .tg-dh.today b{color:#fff;background:#1a73e8;border-radius:50%}
+  .tg-ac{flex:1;min-width:0;padding:2px 1px;border-left:1px solid var(--line);min-height:8px}
+  .tg-scroll{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch}
+  .tg-body{display:flex;position:relative}
+  .tg-body .tg-gut{position:relative}
+  .hl{position:absolute;right:4px;font-size:10px;color:#999;transform:translateY(-6px)}
+  .tg-col{flex:1;position:relative;border-left:1px solid var(--line);min-width:0;background:repeating-linear-gradient(to bottom,transparent 0,transparent calc(var(--hour) - 1px),#ececec calc(var(--hour) - 1px),#ececec var(--hour))}
+  .te{position:absolute;border-radius:4px;color:#fff;font-size:11px;line-height:1.25;padding:2px 3px;overflow:hidden;border:1px solid #fff}
+  .te small{display:block;opacity:.85}
+  .now{position:absolute;left:0;right:0;height:2px;background:#e53935;z-index:2;pointer-events:none}
+  /* yıl */
+  .yr{flex:1;overflow:auto;display:grid;grid-template-columns:repeat(3,1fr);gap:12px 10px;padding:10px;align-content:start}
+  .ym h4{margin:0 0 4px;font-size:14px;color:#1a73e8}
+  .ym .g{display:grid;grid-template-columns:repeat(7,1fr);font-size:10px;text-align:center;gap:1px}
+  .ym .g span{padding:2px 0;border-radius:3px;color:#444}
+  .ym .g .x{color:#fff;font-weight:600}
+  .ym .g .t{outline:2px solid #1a73e8}
+  /* ajanda listesi */
+  .ag{flex:1;overflow:auto}
+  .dh{position:sticky;top:0;background:#f5f5f5;font-size:13px;font-weight:700;color:#444;padding:8px 12px;border-bottom:1px solid #e5e5e5;z-index:1}
+  .dh.today{color:#1a73e8}
+  .ag .row{padding:10px 12px}
+  .ag .moreBtn{display:block;margin:14px auto 30px;background:#f1f1f1;border:0;border-radius:10px;padding:12px 20px;font-size:15px}
+  /* görevler */
+  .tk{flex:1;overflow:auto;padding:10px 12px}
+  .tk select{margin-bottom:10px}
+  .tk .add{display:flex;gap:8px;margin-bottom:12px}
+  .tk .add button{flex:none;border:0;border-radius:10px;background:#1a73e8;color:#fff;font-size:16px;padding:0 16px}
+  .ti{display:flex;align-items:center;gap:10px;padding:11px 2px;border-bottom:1px solid #eee;font-size:16px}
+  .ti input{width:22px;height:22px;flex:none}
+  .ti .tt{flex:1}
+  .ti.done .tt{text-decoration:line-through;color:#999}
+  .ti .due{font-size:12px;color:#1a73e8}
+  .ti .del{background:none;border:0;color:#bbb;font-size:18px}
+  /* alt çubuk */
   nav#tabs{background:var(--bar);display:flex;padding-bottom:env(safe-area-inset-bottom);overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}
   nav#tabs::-webkit-scrollbar{display:none}
   nav#tabs button{flex:1 0 auto;min-width:88px;background:none;border:0;color:#777;font-size:14px;padding:14px 12px 10px;border-bottom:4px solid #333;font-weight:500;white-space:nowrap}
   nav#tabs button.on{color:#fff;font-weight:700;background:#1a1a1a}
-  #drawerOv{position:fixed;inset:0;background:#0007;display:none;z-index:45}
-  #drawerOv.show{display:block}
-  #drawer{position:absolute;top:0;bottom:0;left:0;width:84%;max-width:360px;background:#fff;overflow:auto;padding:calc(env(safe-area-inset-top) + 14px) 14px calc(env(safe-area-inset-bottom) + 20px);user-select:text;-webkit-user-select:text}
-  #drawer h2{margin:4px 0 6px;font-size:22px}
-  #drawer .hint{font-size:13px;color:#666;line-height:1.4}
   #banner{display:none;background:#ffe08a;color:#000;font-size:13px;padding:8px 10px;align-items:center;gap:8px}
   #banner button{margin-left:auto;background:#000;color:#fff;border:0;border-radius:8px;padding:6px 10px;font-size:13px}
   #loading{position:fixed;top:calc(env(safe-area-inset-top) + 60px);left:50%;transform:translateX(-50%);background:#000c;color:#fff;font-size:13px;padding:6px 14px;border-radius:20px;display:none;z-index:30}
-  #toast{position:fixed;bottom:calc(env(safe-area-inset-bottom) + 70px);left:50%;transform:translateX(-50%);background:#222;color:#fff;font-size:14px;padding:10px 16px;border-radius:12px;display:none;z-index:60;max-width:90vw;text-align:center}
+  #toast{position:fixed;bottom:calc(env(safe-area-inset-bottom) + 70px);left:50%;transform:translateX(-50%);background:#222;color:#fff;font-size:14px;padding:10px 16px;border-radius:12px;display:none;z-index:70;max-width:90vw;text-align:center}
+  /* alt sayfalar */
   .overlay{position:fixed;inset:0;background:#0006;display:none;z-index:40;align-items:flex-end}
   .overlay.show{display:flex}
-  .sheet{background:#fff;width:100%;max-height:88dvh;overflow:auto;border-radius:16px 16px 0 0;padding:16px 16px calc(env(safe-area-inset-bottom) + 16px);user-select:text;-webkit-user-select:text}
+  .sheet{background:#fff;width:100%;max-height:90dvh;overflow:auto;border-radius:16px 16px 0 0;padding:16px 16px calc(env(safe-area-inset-bottom) + 16px);user-select:text;-webkit-user-select:text}
   .sheet h2{margin:0 0 12px;font-size:19px;display:flex;align-items:center;gap:8px}
-  .sheet h2 .x{margin-left:auto;background:#eee;border:0;border-radius:50%;width:32px;height:32px;font-size:18px}
+  .x{margin-left:auto;background:#eee;border:0;border-radius:50%;width:32px;height:32px;font-size:18px;flex:none}
   .row{display:flex;gap:10px;align-items:center;padding:12px 4px;border-bottom:1px solid #eee}
-  .row .dot{width:6px;align-self:stretch;border-radius:3px}
+  .row .dot{width:6px;align-self:stretch;border-radius:3px;flex:none}
   .row .t{font-size:13px;color:#666;min-width:86px}
-  .row .s{font-size:16px;flex:1}
+  .row .s{font-size:16px;flex:1;min-width:0}
+  .row .c{font-size:12px}
   .btn{display:block;width:100%;border:0;border-radius:12px;padding:14px;font-size:16px;font-weight:600;margin-top:10px}
   .btn.primary{background:#1a73e8;color:#fff}
   .btn.danger{background:#fdecea;color:#c5221f}
   .btn.plain{background:#f1f1f1;color:#222}
+  .btns{display:flex;gap:8px}
+  .btns .btn{flex:1}
   label.f{display:block;font-size:13px;color:#666;margin:12px 0 4px}
-  input[type=text],input[type=date],input[type=time],select,textarea{width:100%;font-size:16px;padding:10px;border:1px solid #ccc;border-radius:10px;background:#fff;font-family:inherit}
+  input[type=text],input[type=search],input[type=date],input[type=time],select,textarea{width:100%;font-size:16px;padding:10px;border:1px solid #ccc;border-radius:10px;background:#fff;font-family:inherit}
   textarea{min-height:70px}
   .two{display:flex;gap:8px}
   .two>*{flex:1}
   .check{display:flex;align-items:center;gap:10px;font-size:16px;margin-top:14px}
   .check input{width:22px;height:22px}
-  .cal-item{display:flex;align-items:center;gap:10px;padding:10px 2px;font-size:16px;border-bottom:1px solid #f0f0f0}
-  .cal-item input{width:24px;height:24px;flex:none}
-  .cal-item .sw{width:14px;height:14px;border-radius:4px}
-  .cal-item .ord{margin-left:auto;font-size:12px;color:#1a73e8;font-weight:700}
-  .acc{font-size:13px;color:#666;margin:16px 0 4px;font-weight:600;display:flex;align-items:center}
-  .acc button{margin-left:auto;font-size:12px;border:0;background:#eee;border-radius:8px;padding:5px 9px}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}
+  .chip{background:#e8f0fe;color:#1a56c4;border-radius:16px;padding:6px 10px;font-size:14px}
+  .chip b{margin-left:6px;cursor:pointer}
+  .sw-row{display:flex;flex-wrap:wrap;gap:8px}
+  .sw-row button{width:30px;height:30px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 1px #ccc}
+  .sw-row button.sel{box-shadow:0 0 0 2px #000}
+  .det-head{color:#fff;padding:18px 16px;margin:-16px -16px 12px;border-radius:16px 16px 0 0}
+  .det-head h3{margin:0 0 4px;font-size:22px}
+  .det-line{padding:8px 0;font-size:16px;border-bottom:1px solid #f0f0f0;white-space:pre-wrap;word-break:break-word}
+  .det-line small{display:block;color:#888;font-size:12px}
+  .empty{color:#888;padding:20px 4px;text-align:center}
+  /* sol menü */
+  #drawerOv{position:fixed;inset:0;background:#0007;display:none;z-index:45}
+  #drawerOv.show{display:block}
+  #drawer{position:absolute;top:0;bottom:0;left:0;width:86%;max-width:380px;background:#fff;overflow:auto;padding:calc(env(safe-area-inset-top) + 10px) 0 calc(env(safe-area-inset-bottom) + 20px);user-select:text;-webkit-user-select:text}
+  #drawer .sec{padding:0 14px}
+  .vbtn{display:flex;align-items:center;gap:12px;width:100%;background:none;border:0;font-size:17px;padding:12px 18px;text-align:left;color:#222}
+  .vbtn.cur{background:#e8e8e8;font-weight:600}
+  .vbtn small{margin-left:auto;color:#999;font-size:12px}
+  .vsep{height:1px;background:#e5e5e5;margin:6px 0}
+  .acc{font-size:12px;color:#777;margin:16px 0 2px;font-weight:600;display:flex;align-items:center;text-transform:uppercase}
+  .acc button{margin-left:auto;font-size:12px;border:0;background:#eee;border-radius:8px;padding:5px 9px;text-transform:none}
+  .cal-item{display:flex;align-items:center;gap:10px;padding:9px 0;font-size:16px;border-bottom:1px solid #f2f2f2}
+  .cal-item input{width:26px;height:26px;flex:none;margin:0}
+  .cal-item .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .cal-item .pen,.cal-item .star{background:none;border:0;font-size:20px;color:#777;width:34px;flex:none;padding:0}
+  .cal-item .star.on{color:#f4b400}
+  .pal{padding:4px 0 12px 36px}
+  #drawer .hint{font-size:12.5px;color:#777;line-height:1.4;margin:4px 0}
+  /* ⋮ menü */
+  #menuBg{position:fixed;inset:0;z-index:54;display:none}
+  #menu{position:fixed;top:calc(env(safe-area-inset-top) + 50px);right:6px;background:#2b2b2b;color:#fff;border-radius:10px;z-index:55;display:none;min-width:240px;box-shadow:0 6px 20px #0008;overflow:hidden}
+  #menu button{display:flex;width:100%;text-align:left;background:none;border:0;color:#fff;font-size:15px;padding:13px 16px}
+  #menu button span{margin-left:auto;padding-left:12px}
+  #menu button:active{background:#444}
   #welcome{position:fixed;inset:0;background:#000;color:#fff;display:none;flex-direction:column;align-items:center;justify-content:center;padding:30px;text-align:center;z-index:50}
   #welcome h1{font-size:28px;margin:10px 0}
   #welcome p{color:#bbb;font-size:15px;line-height:1.5;max-width:320px}
   #welcome button{background:#fff;color:#000;border:0;border-radius:24px;padding:14px 26px;font-size:16px;font-weight:600;margin-top:20px}
-  .empty{color:#888;padding:20px 4px;text-align:center}
+  @media print{header,nav#tabs,#banner{display:none}html,body{height:auto;overflow:visible;background:#fff}#main{display:block}.mgrid{height:90vh}}
 </style>
 </head>
 <body>
 <header>
-  <button id="menuBtn" aria-label="Ajandalar">☰</button>
-  <button id="prevBtn" aria-label="Önceki ay">‹</button>
+  <button id="menuBtn" aria-label="Menü">☰</button>
   <div class="title" id="title"></div>
-  <button id="nextBtn" aria-label="Sonraki ay">›</button>
-  <button class="today-btn" id="todayBtn">Bugün</button>
+  <button id="prevBtn" aria-label="Önceki">‹</button>
+  <button id="nextBtn" aria-label="Sonraki">›</button>
+  <button id="todayBtn" aria-label="Bugün"></button>
   <button id="addBtn" aria-label="Yeni randevu">＋</button>
+  <button id="moreBtn" aria-label="Diğer">⋮</button>
 </header>
 <div id="banner"><span id="bannerText"></span><button id="bannerBtn">Giriş yap</button></div>
-<div id="weekdays"></div>
-<div id="grid"></div>
+<div id="main"></div>
 <nav id="tabs"></nav>
 <div id="loading">Yükleniyor…</div>
 <div id="toast"></div>
+<div id="menuBg"></div>
+<div id="menu"></div>
 
-<div class="overlay" id="dayOv"><div class="sheet" id="daySheet"></div></div>
-<div class="overlay" id="editOv"><div class="sheet" id="editSheet"></div></div>
+<div class="overlay" id="sheetOv"><div class="sheet" id="sheet"></div></div>
 <div id="drawerOv"><div id="drawer"></div></div>
 
 <div id="welcome">
@@ -111,17 +184,23 @@
 <script>
 /* ====== AYARLAR ====== */
 const CLIENT_ID = '18838990342-nar62sq0q5f1e53ib28d80av1aqfctf8.apps.googleusercontent.com';
-const DEFAULT_TAB_NAMES = ['METRAGE ATHIS', 'LIVRAISON', 'POSE BIS'];
+const DEFAULT_BAR = ['METRAGE ATHIS', 'LIVRAISON', 'POSE BIS'];
 /* ===================== */
 
-const SCOPES = 'https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/calendar.calendarlist.readonly';
+const SCOPES = 'https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/calendar.calendarlist.readonly https://www.googleapis.com/auth/tasks';
 const API = 'https://www.googleapis.com/calendar/v3';
+const TAPI = 'https://tasks.googleapis.com/tasks/v1';
 const TZ = 'Europe/Paris';
 const REDIRECT = location.origin + location.pathname;
 const DEMO = /[?&]demo/.test(location.search);
 const MONTHS = ['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
+const MSHORT = ['Oca','Şub','Mar','Nis','May','Haz','Tem','Ağu','Eyl','Eki','Kas','Ara'];
 const WD = ['PZT','SAL','ÇAR','PER','CUM','CMT','PAZ'];
+const WDL = ['Pazartesi','Salı','Çarşamba','Perşembe','Cuma','Cumartesi','Pazar'];
 const EVENT_COLORS = {1:'#7986cb',2:'#33b679',3:'#8e24aa',4:'#e67c73',5:'#f6bf26',6:'#f4511e',7:'#039be5',8:'#616161',9:'#3f51b5',10:'#0b8043',11:'#d50000'};
+const CAL_COLORS = ['#d50000','#e67c73','#f4511e','#f6bf26','#33b679','#0b8043','#039be5','#3f51b5','#7986cb','#8e24aa','#9e69af','#616161','#795548','#a79b8e'];
+const REMINDERS = [[0,'Başlangıçta'],[5,'5 dk önce'],[10,'10 dk önce'],[15,'15 dk önce'],[30,'30 dk önce'],[60,'1 saat önce'],[120,'2 saat önce'],[1440,'1 gün önce'],[2880,'2 gün önce'],[10080,'1 hafta önce']];
+const VIEWS = [['year','Yıl','▦'],['month','Ay','▤'],['week','Hafta','▥'],['day','Gün','▯'],['agenda','Ajanda','☰'],['tasks','Görevler','☑']];
 
 const $ = id => document.getElementById(id);
 const store = {
@@ -133,21 +212,39 @@ const pad = n => String(n).padStart(2, '0');
 const ymd = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
 const parseYmd = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
 const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+const dayOnly = d => new Date(d.getFullYear(), d.getMonth(), d.getDate());
 const hm = d => pad(d.getHours()) + ':' + pad(d.getMinutes());
+const longDate = d => WDL[(d.getDay() + 6) % 7] + ' ' + d.getDate() + ' ' + MONTHS[d.getMonth()] + ' ' + d.getFullYear();
+const monday = d => addDays(dayOnly(d), -((d.getDay() + 6) % 7));
 
+/* ---------- durum ---------- */
 let accounts = DEMO ? [{email:'demo@gmail.com', token:'x', exp:9e15}] : store.get('accounts', []);
-let tabs = store.get(DEMO ? 'demoTabs' : 'tabs', []).map(t => ({...t, on: t.on !== false}));
+let prefs = store.get(DEMO ? 'demoCals' : 'cals', null);   // {calId: {vis, star, color}}
+let order = store.get(DEMO ? 'demoOrder' : 'order', null); // alt çubuk sırası
+if (!prefs){ // eski sürümden taşı
+  prefs = {}; order = [];
+  for (const t of (DEMO ? [] : store.get('tabs', []))){ prefs[t.id] = {vis: t.on !== false, star: true}; order.push(t.id); }
+}
+let opts = Object.assign({weekNums: true, weekend: false}, store.get('opts', {}));
+let view = store.get('view', 'month');
 let calendars = [];
-let cur = new Date(); cur = new Date(cur.getFullYear(), cur.getMonth(), 1);
-let events = [];          // events shown in the grid (all tabs that are on)
+let cur = dayOnly(new Date());
+let events = [];
+let pool = [];
 let loadSeq = 0;
+let agendaDays = 60;
+const evCache = new Map();
 
 function toast(msg, ms = 2600){ const t = $('toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(toast._t); toast._t = setTimeout(() => t.style.display = 'none', ms); }
 function loading(on){ $('loading').style.display = on ? 'block' : 'none'; }
-function saveAccounts(){ if(!DEMO) store.set('accounts', accounts); }
-function saveTabs(){ store.set(DEMO ? 'demoTabs' : 'tabs', tabs); }
+function saveAccounts(){ if (!DEMO) store.set('accounts', accounts); }
+function savePrefs(){ store.set(DEMO ? 'demoCals' : 'cals', prefs); store.set(DEMO ? 'demoOrder' : 'order', order); }
+function pref(id){ return prefs[id] || (prefs[id] = {vis:false, star:false}); }
+function calObj(id){ const c = calendars.find(x => x.id === id); if (!c) return null; const p = pref(id); return {...c, color: p.color || c.color}; }
+function visibleCals(){ return calendars.filter(c => pref(c.id).vis).map(c => calObj(c.id)); }
+function reg(e){ pool.push(e); return pool.length - 1; }
 
-/* ---------- Google girişi (yönlendirmeli, iPhone ana ekran uygulamasında çalışır) ---------- */
+/* ---------- Google girişi ---------- */
 function startAuth({email = null, silent = false} = {}){
   const n = Math.random().toString(36).slice(2);
   store.set('oauth', {n, email, silent, t: Date.now()});
@@ -175,11 +272,10 @@ async function handleRedirect(){
   try{
     const r = await fetch(API + '/users/me/calendarList/primary', {headers:{Authorization:'Bearer ' + token}});
     if (!r.ok) throw new Error('HTTP ' + r.status);
-    const prim = await r.json();
-    const email = prim.id;
+    const email = (await r.json()).id;
     let acc = accounts.find(a => a.email === email);
     if (!acc){ acc = {email}; accounts.push(acc); }
-    acc.token = token; acc.exp = exp; acc.needs = false;
+    acc.token = token; acc.exp = exp; acc.needs = false; acc.scope = h.get('scope') || '';
     saveAccounts();
   }catch(e){ toast('Hesap okunamadı: ' + e.message); }
 }
@@ -206,30 +302,35 @@ async function api(email, path, opts = {}){
     refreshExpired(); updateBanner();
     throw new Error('auth');
   }
-  const r = await fetch(API + path, {...opts, headers:{Authorization:'Bearer ' + a.token, 'Content-Type':'application/json'}});
+  const url = path.startsWith('http') ? path : API + path;
+  const r = await fetch(url, {...opts, headers:{Authorization:'Bearer ' + a.token, 'Content-Type':'application/json'}});
   if (r.status === 401){ a.exp = 0; saveAccounts(); refreshExpired(); throw new Error('auth'); }
-  if (!r.ok){ let m = r.status + ''; try{ m = (await r.json()).error.message; }catch(e){} throw new Error(m); }
+  if (!r.ok){ let m = r.status + ''; try{ m = (await r.json()).error.message; }catch(e){} const err = new Error(m); err.status = r.status; throw err; }
   if (r.status === 204) return null;
-  return r.json();
+  const txt = await r.text();
+  return txt ? JSON.parse(txt) : null;
 }
 
-/* ---------- Veri ---------- */
+/* ---------- demo verisi ---------- */
 const demoCals = [
   {id:'d1', account:'demo@gmail.com', name:'Athis', color:'#e67c73', access:'owner'},
   {id:'d2', account:'demo@gmail.com', name:'METRAGE ATHIS', color:'#9e69af', access:'owner'},
   {id:'d3', account:'demo@gmail.com', name:'LIVRAISON', color:'#7986cb', access:'owner'},
-  {id:'d4', account:'demo@gmail.com', name:'POSE BIS', color:'#33b679', access:'owner'}];
+  {id:'d4', account:'demo@gmail.com', name:'POSE BIS', color:'#33b679', access:'owner'},
+  {id:'d5', account:'demo@gmail.com', name:'FERMER', color:'#a79b8e', access:'owner'}];
 let demoEvents = null;
+let demoTasks = [{id:'t1', title:'Devis Dupont', status:'needsAction', due:null}, {id:'t2', title:'Commander plan de travail', status:'completed'}];
 function makeDemo(){
-  const y = cur.getFullYear(), m = cur.getMonth(), D = (d, h) => new Date(y, m, d, h || 0);
-  let id = 0; const ev = (cal, summary, s, e, allDay) => ({id:'e' + (++id), cal, summary,
+  const t = new Date(), y = t.getFullYear(), m = t.getMonth(), D = (d, h, mi) => new Date(y, m, d, h || 0, mi || 0);
+  let id = 0; const ev = (cal, summary, s, e, allDay) => ({id:'e' + (++id), cal, summary, reminders:{useDefault:true},
     start: allDay ? {date: ymd(s)} : {dateTime: s.toISOString()}, end: allDay ? {date: ymd(e)} : {dateTime: e.toISOString()}});
-  return [ev('d2','METRAGE Hamid',D(2,9),D(2,10)), ev('d2','METRAGE Quentin',D(5,14),D(5,15)), ev('d2','METRAGE Bernard',D(17,9),D(17,10)),
-    ev('d2','METRAGE Sylvie',D(17,14),D(17,15)), ev('d2','METRAGE Thomas',D(10,11),D(10,12)),
+  return [ev('d2','METRAGE Hamid',D(2,9),D(2,10)), ev('d2','METRAGE Quentin',D(5,14),D(5,15)), ev('d2','METRAGE Bernard',D(t.getDate(),9),D(t.getDate(),10,30)),
+    ev('d2','METRAGE Sylvie',D(t.getDate(),14),D(t.getDate(),15)), ev('d2','METRAGE Thomas',D(10,11),D(10,12)),
     ev('d3','LIVRAISON Dupont',D(8),D(10),true), ev('d3','LIVRAISON Martin',D(22),D(23),true),
-    ev('d4','POSE Manuel',D(18,8),D(18,17)), ev('d4','POSE Leroy',D(23),D(26),true), ev('d1','Pauline Da',D(4,10),D(4,11))];
+    ev('d4','POSE Manuel',D(t.getDate()+1,8),D(t.getDate()+1,17)), ev('d4','POSE Leroy',D(23),D(26),true), ev('d1','REUNION',D(t.getDate(),15,30),D(t.getDate(),17,30))];
 }
 
+/* ---------- veri ---------- */
 async function loadCalendars(){
   if (DEMO){ calendars = demoCals; return; }
   const list = [];
@@ -239,103 +340,161 @@ async function loadCalendars(){
       let pageToken = '';
       do{
         const res = await api(a.email, '/users/me/calendarList?maxResults=250' + (pageToken ? '&pageToken=' + pageToken : ''));
-        for (const c of res.items || []){
-          list.push({id:c.id, account:a.email, name:c.summaryOverride || c.summary, color:c.backgroundColor || '#7986cb', access:c.accessRole});
-        }
+        for (const c of res.items || []) list.push({id:c.id, account:a.email, name:c.summaryOverride || c.summary, color:c.backgroundColor || '#7986cb', access:c.accessRole, primary:!!c.primary});
         pageToken = res.nextPageToken || '';
       }while(pageToken);
     }catch(e){ if (e.message !== 'auth') toast('Ajandalar okunamadı: ' + e.message); }
   }
-  // aynı ajanda birden fazla hesapta görünüyorsa, yazma yetkisi olanı tut
   const rank = {owner:3, writer:2, reader:1, freeBusyReader:0};
   const byId = {};
   for (const c of list){ if (!byId[c.id] || rank[c.access] > rank[byId[c.id].access]) byId[c.id] = c; }
-  calendars = Object.values(byId);
-  if (calendars.length) store.set('calCache', calendars);
+  if (list.length){ calendars = Object.values(byId); store.set('calCache', calendars); }
 }
 
-function autoTabs(){
-  if (tabs.length || !calendars.length) return;
+function autoPrefs(){
+  if (order.length || !calendars.length || Object.values(prefs).some(p => p.vis || p.star)) return;
   const norm = s => (s || '').trim().toUpperCase();
-  for (const want of DEFAULT_TAB_NAMES){
+  for (const want of DEFAULT_BAR){
     const c = calendars.find(c => norm(c.name) === norm(want));
-    if (c) tabs.push({id:c.id, account:c.account, name:c.name, color:c.color, on:true});
+    if (c){ prefs[c.id] = {vis:true, star:true}; order.push(c.id); }
   }
-  saveTabs();
+  savePrefs();
 }
 
 function eventRange(e){
   if (e.start.date){ return {s: parseYmd(e.start.date), e: parseYmd(e.end.date), allDay:true}; }
   const s = new Date(e.start.dateTime), en = new Date(e.end.dateTime);
-  const sd = new Date(s.getFullYear(), s.getMonth(), s.getDate());
-  let ed = new Date(en.getFullYear(), en.getMonth(), en.getDate());
+  const sd = dayOnly(s);
+  let ed = dayOnly(en);
   if (en - ed > 0 || +ed === +sd) ed = addDays(ed, 1);
   return {s: sd, e: ed, allDay:false, start:s, end:en};
 }
+const isLong = e => { const r = eventRange(e); return r.allDay || (r.e - r.s) > 864e5 * 1.5; };
 
-async function loadEvents(){
-  const onTabs = tabs.filter(t => t.on);
-  const seq = ++loadSeq;
-  if (!onTabs.length){ events = []; renderGrid(); return; }
-  const start = gridStart(), end = addDays(start, 42);
+async function fetchCal(cal, min, max, q){
+  const key = cal.id + '|' + min.toISOString() + '|' + max.toISOString() + '|' + (q || '');
+  const c = evCache.get(key);
+  if (c && Date.now() - c.t < 120000) return c.items;
+  let out = [];
   if (DEMO){
     if (!demoEvents) demoEvents = makeDemo();
-    events = [];
-    for (const tab of onTabs) events.push(...demoEvents.filter(e => e.cal === tab.id).map(e => ({...e, _cal: tab})));
-    renderGrid(); return;
-  }
-  loading(true);
-  const fetchTab = async tab => {
-    const out = [];
+    out = demoEvents.filter(e => e.cal === cal.id && (!q || (e.summary || '').toLowerCase().includes(q.toLowerCase())));
+  } else {
     let pageToken = '';
     do{
       const p = new URLSearchParams({singleEvents:'true', orderBy:'startTime', maxResults:'2500',
-        timeMin: start.toISOString(), timeMax: end.toISOString(), timeZone: TZ});
+        timeMin: min.toISOString(), timeMax: max.toISOString(), timeZone: TZ});
+      if (q) p.set('q', q);
       if (pageToken) p.set('pageToken', pageToken);
-      const res = await api(tab.account, '/calendars/' + encodeURIComponent(tab.id) + '/events?' + p);
-      for (const e of res.items || []) if (e.status !== 'cancelled' && e.start) out.push({...e, _cal: tab});
+      const res = await api(cal.account, '/calendars/' + encodeURIComponent(cal.id) + '/events?' + p);
+      for (const e of res.items || []) if (e.status !== 'cancelled' && e.start) out.push(e);
       pageToken = res.nextPageToken || '';
     }while(pageToken);
-    return out;
-  };
-  const results = await Promise.allSettled(onTabs.map(fetchTab));
+  }
+  evCache.set(key, {t: Date.now(), items: out});
+  return out;
+}
+
+async function fetchAll(min, max, q, cals){
+  cals = cals || visibleCals();
+  const results = await Promise.allSettled(cals.map(c => fetchCal(c, min, max, q)));
+  const all = [];
+  results.forEach((r, i) => {
+    if (r.status === 'fulfilled') all.push(...r.value.map(e => ({...e, _cal: cals[i]})));
+    else if (r.reason && r.reason.message !== 'auth') toast(cals[i].name + ' okunamadı: ' + r.reason.message);
+  });
+  return all;
+}
+
+/* ---------- görünüm aralıkları ---------- */
+function monthGridStart(){ return monday(new Date(cur.getFullYear(), cur.getMonth(), 1)); }
+function range(){
+  if (view === 'year') return {min: new Date(cur.getFullYear(), 0, 1), max: new Date(cur.getFullYear() + 1, 0, 1)};
+  if (view === 'month'){ const s = monthGridStart(); return {min: s, max: addDays(s, 42)}; }
+  if (view === 'week'){ const s = monday(cur); return {min: s, max: addDays(s, 7)}; }
+  if (view === 'day') return {min: cur, max: addDays(cur, 1)};
+  if (view === 'agenda') return {min: cur, max: addDays(cur, agendaDays)};
+  return null;
+}
+function step(dir){
+  if (view === 'year') cur = new Date(cur.getFullYear() + dir, cur.getMonth(), 1);
+  else if (view === 'month') cur = new Date(cur.getFullYear(), cur.getMonth() + dir, 1);
+  else if (view === 'week') cur = addDays(cur, 7 * dir);
+  else if (view === 'day') cur = addDays(cur, dir);
+  else if (view === 'agenda') cur = addDays(cur, 30 * dir);
+  else return;
+  agendaDays = 60;
+  refresh();
+}
+function setView(v, date){ view = v; store.set('view', v); if (date) cur = dayOnly(date); agendaDays = 60; refresh(); }
+
+function titleText(){
+  if (view === 'year') return String(cur.getFullYear());
+  if (view === 'month') return MONTHS[cur.getMonth()] + ' ' + cur.getFullYear();
+  if (view === 'week'){ const s = monday(cur), e = addDays(s, 6); return s.getDate() + (s.getMonth() !== e.getMonth() ? ' ' + MSHORT[s.getMonth()] : '') + ' – ' + e.getDate() + ' ' + MSHORT[e.getMonth()] + ' ' + e.getFullYear(); }
+  if (view === 'day') return cur.getDate() + ' ' + MONTHS[cur.getMonth()] + ' ' + WDL[(cur.getDay() + 6) % 7];
+  if (view === 'agenda') return 'Ajanda';
+  return 'Görevler';
+}
+
+async function refresh(){
+  $('title').textContent = titleText();
+  $('todayBtn').textContent = new Date().getDate();
+  const showNav = view !== 'tasks';
+  $('prevBtn').style.visibility = $('nextBtn').style.visibility = showNav ? 'visible' : 'hidden';
+  renderTabs();
+  if (view === 'tasks'){ renderTasks(); return; }
+  renderBody();
+  const seq = ++loadSeq;
+  const {min, max} = range();
+  loading(true);
+  const all = await fetchAll(min, max);
   if (seq !== loadSeq) return;
   loading(false);
-  events = [];
-  results.forEach((r, i) => {
-    if (r.status === 'fulfilled') events.push(...r.value);
-    else if (r.reason && r.reason.message !== 'auth') toast(onTabs[i].name + ' okunamadı: ' + r.reason.message);
-  });
-  renderGrid();
+  events = all;
+  renderBody();
 }
 
-/* ---------- Görünüm ---------- */
-function gridStart(){ const d = new Date(cur); const wd = (d.getDay() + 6) % 7; return addDays(d, -wd); }
+function renderBody(){
+  pool = [];
+  if (view === 'year') renderYear();
+  else if (view === 'month') renderMonth();
+  else if (view === 'week') renderTimeGrid([0,1,2,3,4,5,6].map(i => addDays(monday(cur), i)));
+  else if (view === 'day') renderTimeGrid([cur]);
+  else if (view === 'agenda') renderAgenda();
+}
+
 function isoWeek(d){ const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())); const day = t.getUTCDay() || 7; t.setUTCDate(t.getUTCDate() + 4 - day); const y0 = new Date(Date.UTC(t.getUTCFullYear(), 0, 1)); return Math.ceil(((t - y0) / 864e5 + 1) / 7); }
 function evColor(e){ return (e.colorId && EVENT_COLORS[e.colorId]) || e._cal.color || '#7986cb'; }
-
-function eventsOn(day){
+function eventsOn(day, list){
+  list = list || events;
   const next = addDays(day, 1);
-  return events.filter(e => { const r = eventRange(e); return r.s < next && r.e > day; })
+  return list.filter(e => { const r = eventRange(e); return r.s < next && r.e > day; })
     .sort((a, b) => { const ra = eventRange(a), rb = eventRange(b); if (ra.allDay !== rb.allDay) return ra.allDay ? -1 : 1; return (ra.start || ra.s) - (rb.start || rb.s); });
 }
+function timeText(e){ const r = eventRange(e); return r.allDay ? 'Tüm gün' : hm(r.start) + ' – ' + hm(r.end); }
 
-function renderGrid(){
-  $('title').textContent = MONTHS[cur.getMonth()] + ' ' + cur.getFullYear();
-  const g = $('grid'); const start = gridStart(); const todayS = ymd(new Date());
+/* --- Ay --- */
+function renderMonth(){
+  const start = monthGridStart(); const todayS = ymd(new Date());
+  const main = $('main');
+  main.innerHTML = '<div class="wd">' + WD.map(w => '<div>' + w + '</div>').join('') + '</div><div class="mgrid" id="mgrid"></div>';
+  const g = $('mgrid');
   const cellH = g.clientHeight / 6 || 100;
   const maxLines = Math.max(1, Math.floor((cellH - 26) / 16));
   let html = '';
   for (let i = 0; i < 42; i++){
     const d = addDays(start, i);
-    const cls = ['cell']; if (d.getMonth() !== cur.getMonth()) cls.push('out'); if (ymd(d) === todayS) cls.push('today');
+    const cls = ['cell'];
+    if (opts.weekend && (d.getDay() === 0 || d.getDay() === 6)) cls.push('we');
+    if (d.getMonth() !== cur.getMonth()) cls.push('out');
+    if (ymd(d) === todayS) cls.push('today');
     const list = eventsOn(d);
-    let inner = '<div class="num">' + d.getDate() + (i % 7 === 0 ? '<span class="wk">' + isoWeek(d) + '</span>' : '') + '</div>';
+    let inner = '<div class="num">' + d.getDate() + (opts.weekNums && i % 7 === 0 ? '<span class="wk">' + isoWeek(d) + '</span>' : '') + '</div>';
     const shown = list.length > maxLines ? maxLines - 1 : list.length;
     for (let k = 0; k < shown; k++){
-      const e = list[k], r = eventRange(e), c = evColor(e);
-      const multi = (r.e - r.s) > 864e5 * 1.5;
-      if (r.allDay || multi) inner += '<div class="ev allday" style="background:' + c + '">' + esc(e.summary || '(başlıksız)') + '</div>';
+      const e = list[k], c = evColor(e);
+      if (isLong(e)) inner += '<div class="ev allday" style="background:' + c + '">' + esc(e.summary || '(başlıksız)') + '</div>';
       else inner += '<div class="ev" style="color:' + c + '">' + esc(e.summary || '(başlıksız)') + '</div>';
     }
     if (list.length > shown) inner += '<div class="more">+' + (list.length - shown) + '</div>';
@@ -344,10 +503,154 @@ function renderGrid(){
   g.innerHTML = html;
 }
 
+/* --- Hafta / Gün --- */
+function renderTimeGrid(days){
+  const H = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--hour')) || 46;
+  const todayS = ymd(new Date());
+  let html = '<div class="tg"><div class="tg-head"><div class="tg-gut"></div>' + days.map(d =>
+    '<div class="tg-dh' + (ymd(d) === todayS ? ' today' : '') + '" data-day="' + ymd(d) + '">' + WD[(d.getDay() + 6) % 7] + '<b>' + d.getDate() + '</b></div>').join('') + '</div>';
+  html += '<div class="tg-all"><div class="tg-gut"></div>' + days.map(d =>
+    '<div class="tg-ac">' + eventsOn(d).filter(isLong).map(e => '<div class="ev allday" data-k="' + reg(e) + '" style="background:' + evColor(e) + '">' + esc(e.summary || '(başlıksız)') + '</div>').join('') + '</div>').join('') + '</div>';
+  html += '<div class="tg-scroll" id="tgs"><div class="tg-body" style="height:' + (24 * H) + 'px"><div class="tg-gut">';
+  for (let h = 1; h < 24; h++) html += '<div class="hl" style="top:' + (h * H) + 'px">' + pad(h) + ':00</div>';
+  html += '</div>';
+  for (const d of days){
+    const dayStart = d, dayEnd = addDays(d, 1);
+    const list = eventsOn(d).filter(e => !isLong(e)).map(e => {
+      const r = eventRange(e);
+      const s = Math.max(r.start, dayStart), en = Math.min(r.end, dayEnd);
+      return {e, s: (s - dayStart) / 6e4, en: Math.max((en - dayStart) / 6e4, (s - dayStart) / 6e4 + 25)};
+    }).sort((a, b) => a.s - b.s);
+    // şeritler
+    const lanes = [];
+    for (const it of list){ let li = lanes.findIndex(end => end <= it.s); if (li < 0){ li = lanes.length; lanes.push(0); } lanes[li] = it.en; it.lane = li; }
+    const n = Math.max(1, lanes.length);
+    html += '<div class="tg-col" data-day="' + ymd(d) + '">';
+    for (const it of list){
+      html += '<div class="te" data-k="' + reg(it.e) + '" style="top:' + (it.s * H / 60) + 'px;height:' + ((it.en - it.s) * H / 60 - 2) + 'px;left:' + (it.lane * 100 / n) + '%;width:' + (100 / n) + '%;background:' + evColor(it.e) + '">' +
+        esc(it.e.summary || '(başlıksız)') + '<small>' + timeText(it.e) + '</small></div>';
+    }
+    if (ymd(d) === todayS){ const now = new Date(); html += '<div class="now" style="top:' + ((now.getHours() * 60 + now.getMinutes()) * H / 60) + 'px"></div>'; }
+    html += '</div>';
+  }
+  html += '</div></div></div>';
+  const prevScroll = $('tgs') ? $('tgs').scrollTop : null;
+  $('main').innerHTML = html;
+  $('tgs').scrollTop = prevScroll !== null ? prevScroll : 7 * H;
+}
+
+/* --- Yıl --- */
+function renderYear(){
+  const y = cur.getFullYear(); const todayS = ymd(new Date());
+  const byDay = {};
+  for (const e of events){ const r = eventRange(e); for (let d = new Date(r.s); d < r.e; d = addDays(d, 1)){ const k = ymd(d); if (!byDay[k]) byDay[k] = evColor(e); } }
+  let html = '<div class="yr">';
+  for (let m = 0; m < 12; m++){
+    const first = new Date(y, m, 1), off = (first.getDay() + 6) % 7, days = new Date(y, m + 1, 0).getDate();
+    html += '<div class="ym" data-m="' + m + '"><h4>' + MONTHS[m] + '</h4><div class="g">' + WD.map(w => '<span style="color:#999">' + w[0] + '</span>').join('');
+    for (let i = 0; i < off; i++) html += '<span></span>';
+    for (let d = 1; d <= days; d++){
+      const k = y + '-' + pad(m + 1) + '-' + pad(d), c = byDay[k];
+      html += '<span data-d="' + k + '" class="' + (c ? 'x' : '') + (k === todayS ? ' t' : '') + '"' + (c ? ' style="background:' + c + '"' : '') + '>' + d + '</span>';
+    }
+    html += '</div></div>';
+  }
+  $('main').innerHTML = html + '</div>';
+}
+
+/* --- Ajanda listesi --- */
+function renderAgenda(){
+  const todayS = ymd(new Date());
+  let html = '<div class="ag" id="agl">';
+  let any = false;
+  for (let i = 0; i < agendaDays; i++){
+    const d = addDays(cur, i), list = eventsOn(d);
+    if (!list.length) continue;
+    any = true;
+    html += '<div class="dh' + (ymd(d) === todayS ? ' today' : '') + '">' + longDate(d) + '</div>';
+    for (const e of list) html += rowHtml(e);
+  }
+  if (!any) html += '<div class="empty">Bu dönemde açık ajandalarda randevu yok.</div>';
+  html += '<button class="moreBtn" id="agMore">Daha fazla göster</button></div>';
+  const prev = $('agl') ? $('agl').scrollTop : 0;
+  $('main').innerHTML = html;
+  $('agl').scrollTop = prev;
+  $('agMore').onclick = () => { agendaDays += 60; refresh(); };
+}
+function rowHtml(e){
+  return '<div class="row" data-k="' + reg(e) + '"><div class="dot" style="background:' + evColor(e) + '"></div><div class="t">' + timeText(e) + '</div><div class="s">' +
+    esc(e.summary || '(başlıksız)') + '<div class="c" style="color:' + e._cal.color + '">' + esc(e._cal.name) + '</div>' +
+    (e.location ? '<div style="font-size:13px;color:#888">' + esc(e.location) + '</div>' : '') + '</div></div>';
+}
+
+/* --- Görevler (Google Tasks) --- */
+let taskLists = [], tasks = [], curList = store.get('taskList', null);
+async function renderTasks(){
+  const main = $('main');
+  main.innerHTML = '<div class="tk"><div class="empty">Yükleniyor…</div></div>';
+  try{
+    if (DEMO){ taskLists = [{id:'L1', title:'Mes tâches', account:'demo@gmail.com'}]; }
+    else {
+      taskLists = [];
+      for (const a of accounts.filter(a => !a.needs)){
+        try{
+          const res = await api(a.email, TAPI + '/users/@me/lists?maxResults=100');
+          for (const l of res.items || []) taskLists.push({id:l.id, title:l.title, account:a.email});
+        }catch(e){
+          if (e.status === 403){ main.innerHTML = '<div class="tk"><div class="empty">Görevler için Google\'a bir kez daha izin vermeniz gerekiyor.</div><button class="btn primary" id="tkAuth">İzin ver</button></div>'; $('tkAuth').onclick = () => startAuth({email: a.email}); return; }
+          if (e.message !== 'auth') throw e;
+        }
+      }
+    }
+    if (!taskLists.length){ main.innerHTML = '<div class="tk"><div class="empty">Görev listesi bulunamadı.</div></div>'; return; }
+    let L = taskLists.find(l => l.id === (curList && curList.id)) || taskLists[0];
+    curList = L; store.set('taskList', {id:L.id});
+    if (DEMO) tasks = demoTasks.slice();
+    else { const res = await api(L.account, TAPI + '/lists/' + encodeURIComponent(L.id) + '/tasks?showCompleted=true&showHidden=true&maxResults=100'); tasks = (res.items || []).filter(t => t.title); }
+    tasks.sort((a, b) => (a.status === 'completed') - (b.status === 'completed') || (a.position || '').localeCompare(b.position || ''));
+    let html = '<div class="tk">';
+    html += '<select id="tkList">' + taskLists.map(l => '<option value="' + esc(l.id) + '"' + (l.id === L.id ? ' selected' : '') + '>' + esc(l.title) + (accounts.length > 1 ? ' — ' + esc(l.account) : '') + '</option>').join('') + '</select>';
+    html += '<div class="add"><input type="text" id="tkNew" placeholder="Yeni görev"><button id="tkAdd">Ekle</button></div>';
+    if (!tasks.length) html += '<div class="empty">Görev yok.</div>';
+    for (const t of tasks){
+      const done = t.status === 'completed';
+      html += '<div class="ti' + (done ? ' done' : '') + '" data-id="' + esc(t.id) + '"><input type="checkbox"' + (done ? ' checked' : '') + '><div class="tt">' + esc(t.title) +
+        (t.due ? '<div class="due">' + parseYmd(t.due.slice(0, 10)).toLocaleDateString('tr-TR') + '</div>' : '') + (t.notes ? '<div style="font-size:13px;color:#888">' + esc(t.notes) + '</div>' : '') + '</div><button class="del">✕</button></div>';
+    }
+    main.innerHTML = html + '</div>';
+    $('tkList').onchange = () => { curList = {id: $('tkList').value}; store.set('taskList', curList); renderTasks(); };
+    const add = async () => {
+      const title = $('tkNew').value.trim(); if (!title) return;
+      if (DEMO) demoTasks.unshift({id:'t' + Date.now(), title, status:'needsAction'});
+      else await api(L.account, TAPI + '/lists/' + encodeURIComponent(L.id) + '/tasks', {method:'POST', body: JSON.stringify({title})});
+      renderTasks();
+    };
+    $('tkAdd').onclick = add;
+    $('tkNew').onkeydown = ev => { if (ev.key === 'Enter') add(); };
+    main.querySelectorAll('.ti').forEach(el => {
+      const t = tasks.find(x => x.id === el.dataset.id);
+      el.querySelector('input').onchange = async ev => {
+        const status = ev.target.checked ? 'completed' : 'needsAction';
+        if (DEMO) t.status = status;
+        else await api(L.account, TAPI + '/lists/' + encodeURIComponent(L.id) + '/tasks/' + encodeURIComponent(t.id), {method:'PATCH', body: JSON.stringify(status === 'completed' ? {status} : {status, completed: null})});
+        renderTasks();
+      };
+      el.querySelector('.del').onclick = async () => {
+        if (!confirm('"' + t.title + '" silinsin mi?')) return;
+        if (DEMO) demoTasks = demoTasks.filter(x => x.id !== t.id);
+        else await api(L.account, TAPI + '/lists/' + encodeURIComponent(L.id) + '/tasks/' + encodeURIComponent(t.id), {method:'DELETE'});
+        renderTasks();
+      };
+    });
+  }catch(e){ if (e.message !== 'auth') main.innerHTML = '<div class="tk"><div class="empty">Görevler okunamadı: ' + esc(e.message) + '</div></div>'; }
+}
+
+/* ---------- alt çubuk ---------- */
 function renderTabs(){
   const n = $('tabs');
-  if (!tabs.length){ n.innerHTML = '<button class="on" onclick="openDrawer()">☰ Ajanda seç</button>'; return; }
-  n.innerHTML = tabs.map((t, i) => '<button class="' + (t.on ? 'on' : '') + '" data-i="' + i + '" style="border-bottom-color:' + (t.on ? t.color : '#333') + '">' + esc(t.name) + '</button>').join('');
+  const bar = order.filter(id => pref(id).star).map(id => ({id, cal: calObj(id) || {name: (calendars.find(c => c.id === id) || {}).name || '…', color:'#555'}}));
+  if (!bar.length){ n.innerHTML = '<button class="on" id="tabPick">☰ Ajanda seç (☆ yıldız)</button>'; $('tabPick').onclick = openDrawer; return; }
+  n.innerHTML = bar.map(b => { const on = pref(b.id).vis; return '<button class="' + (on ? 'on' : '') + '" data-id="' + esc(b.id) + '" style="border-bottom-color:' + (on ? b.cal.color : '#333') + '">' + esc(b.cal.name) + '</button>'; }).join('');
 }
 
 function updateBanner(){
@@ -357,67 +660,109 @@ function updateBanner(){
   else b.style.display = 'none';
 }
 
-/* ---------- Gün listesi ---------- */
-let selDay = null;
-function openDay(ds){
-  selDay = ds; const d = parseYmd(ds);
-  const list = eventsOn(d);
-  const title = d.getDate() + ' ' + MONTHS[d.getMonth()] + ' ' + d.getFullYear();
-  let h = '<h2>' + title + '<button class="x" onclick="closeOv(\'dayOv\')">✕</button></h2>';
-  if (!list.length) h += '<div class="empty">Açık ajandalarda bu gün randevu yok.</div>';
-  for (const e of list){
-    const r = eventRange(e);
-    const t = r.allDay ? 'Tüm gün' : (hm(r.start) + ' – ' + hm(r.end));
-    h += '<div class="row" data-id="' + esc(e.id) + '"><div class="dot" style="background:' + evColor(e) + '"></div><div class="t">' + t + '</div><div class="s">' + esc(e.summary || '(başlıksız)') + '<div style="font-size:12px;color:' + e._cal.color + '">' + esc(e._cal.name) + '</div>' + (e.location ? '<div style="font-size:13px;color:#888">' + esc(e.location) + '</div>' : '') + '</div></div>';
-  }
-  h += '<button class="btn primary" id="dayAdd">＋ Yeni randevu</button>';
-  $('daySheet').innerHTML = h;
-  $('daySheet').querySelectorAll('.row').forEach(r => r.onclick = () => { const e = events.find(x => x.id === r.dataset.id); if (e) openEdit(e); });
-  $('dayAdd').onclick = () => openEdit(null, ds);
-  $('dayOv').classList.add('show');
-}
-function closeOv(id){ $(id).classList.remove('show'); }
+/* ---------- alt sayfa ---------- */
+function openSheet(html){ $('sheet').innerHTML = html; $('sheetOv').classList.add('show'); $('sheet').scrollTop = 0; $('sheet').querySelectorAll('[data-close]').forEach(b => b.onclick = closeSheet); }
+function closeSheet(){ $('sheetOv').classList.remove('show'); }
 
-/* ---------- Randevu düzenleme ---------- */
-let editing = null;
-function writableCals(){ return calendars.filter(c => c.access === 'owner' || c.access === 'writer'); }
-function openEdit(e, ds){
-  editing = e;
+function openDay(ds){
+  const d = parseYmd(ds), list = eventsOn(d);
+  let h = '<h2>' + longDate(d) + '<button class="x" data-close>✕</button></h2>';
+  if (!list.length) h += '<div class="empty">Açık ajandalarda bu gün randevu yok.</div>';
+  for (const e of list) h += rowHtml(e);
+  h += '<div class="btns"><button class="btn plain" id="dayView">Günü aç</button><button class="btn primary" id="dayAdd">＋ Yeni randevu</button></div>';
+  openSheet(h);
+  $('dayAdd').onclick = () => openEdit(null, ds);
+  $('dayView').onclick = () => { closeSheet(); setView('day', d); };
+}
+
+function reminderText(e){
+  const r = e.reminders;
+  if (!r || r.useDefault) return 'Varsayılan hatırlatıcı';
+  if (!r.overrides || !r.overrides.length) return 'Hatırlatıcı yok';
+  return r.overrides.map(o => { const f = REMINDERS.find(x => x[0] === o.minutes); return f ? f[1] : o.minutes + ' dk önce'; }).join(', ');
+}
+
+function openDetail(e){
+  const r = eventRange(e);
+  let when;
+  if (r.allDay){ const last = addDays(r.e, -1); when = longDate(r.s) + (+last !== +r.s ? ' → ' + longDate(last) : '') + ' · Tüm gün'; }
+  else when = (ymd(r.start) === ymd(r.end) ? longDate(r.start) + '\n' + hm(r.start) + ' → ' + hm(r.end) : longDate(r.start) + ' ' + hm(r.start) + '\n→ ' + longDate(r.end) + ' ' + hm(r.end));
+  const canEdit = ['owner', 'writer'].includes((calendars.find(c => c.id === e._cal.id) || {}).access);
+  let h = '<div class="det-head" style="background:' + evColor(e) + '"><div style="display:flex"><button class="x" data-close style="margin-left:auto">✕</button></div><h3>' + esc(e.summary || '(başlıksız)') + '</h3><div>' + esc(e._cal.name) + '</div></div>';
+  h += '<div class="det-line"><small>Zaman</small>' + esc(when) + (e.recurringEventId ? '\n↻ Tekrarlanan randevu' : '') + '</div>';
+  if (e.location) h += '<div class="det-line"><small>Adres</small><a href="https://maps.apple.com/?q=' + encodeURIComponent(e.location) + '" target="_blank">' + esc(e.location) + '</a></div>';
+  if (e.description) h += '<div class="det-line"><small>Not</small>' + esc(e.description.replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, '')) + '</div>';
+  h += '<div class="det-line"><small>Hatırlatıcı</small>🔔 ' + esc(reminderText(e)) + '</div>';
+  if (e.attendees && e.attendees.length) h += '<div class="det-line"><small>Katılımcılar</small>' + e.attendees.map(a => esc(a.displayName || a.email)).join('\n') + '</div>';
+  if (canEdit) h += '<div class="btns"><button class="btn primary" id="dEdit">✏️ Düzenle</button><button class="btn plain" id="dCopy">⧉ Kopyala</button></div><button class="btn danger" id="dDel">🗑 Sil</button>';
+  else h += '<div class="empty">Bu ajanda sadece okunabilir.</div>';
+  openSheet(h);
+  if (canEdit){
+    $('dEdit').onclick = () => openEdit(e);
+    $('dCopy').onclick = () => openEdit({...e, id: null, recurringEventId: null}, null, null, true);
+    $('dDel').onclick = () => deleteEvent(e);
+  }
+}
+
+let editing = null, remState = null;
+function writableCals(){ return calendars.filter(c => c.access === 'owner' || c.access === 'writer').map(c => calObj(c.id)); }
+function openEdit(e, ds, hour, isCopy){
+  editing = e && !isCopy ? e : null;
+  const base = e || null;
   let sd, ed, st = '09:00', et = '10:00', allDay = false;
-  if (e){
-    const r = eventRange(e); allDay = r.allDay;
+  if (base){
+    const r = eventRange(base); allDay = r.allDay;
     if (allDay){ sd = ymd(r.s); ed = ymd(addDays(r.e, -1)); }
     else { sd = ymd(r.start); ed = ymd(r.end); st = hm(r.start); et = hm(r.end); }
-  } else { sd = ed = ds || ymd(new Date()); }
-  const tab = tabs.find(t => t.on);
+  } else {
+    sd = ed = ds || ymd(view === 'day' ? cur : new Date());
+    if (hour != null){ st = pad(hour) + ':00'; et = pad(Math.min(hour + 1, 23)) + ':' + (hour >= 23 ? '59' : '00'); }
+  }
+  const rem = base && base.reminders;
+  remState = {useDefault: !rem || rem.useDefault !== false, list: (rem && rem.overrides || []).map(o => o.minutes)};
   let calField;
-  if (e){ calField = '<div style="font-size:16px;padding:6px 0"><span style="display:inline-block;width:12px;height:12px;border-radius:3px;background:' + e._cal.color + '"></span> ' + esc(e._cal.name) + '</div>'; }
+  if (editing){ calField = '<div style="font-size:16px;padding:6px 0"><span style="display:inline-block;width:12px;height:12px;border-radius:3px;background:' + editing._cal.color + '"></span> ' + esc(editing._cal.name) + '</div>'; }
   else {
     const opts = writableCals();
-    const first = tabs.filter(t => opts.some(c => c.id === t.id));
-    const rest = opts.filter(c => !tabs.some(t => t.id === c.id));
-    calField = '<select id="fCal">' + first.map(c => '<option value="' + esc(c.id) + '"' + (tab && c.id === tab.id ? ' selected' : '') + '>' + esc(c.name) + '</option>').join('') +
-      rest.map(c => '<option value="' + esc(c.id) + '">' + esc(c.name) + '</option>').join('') + '</select>';
+    const barFirst = order.filter(id => pref(id).vis && opts.some(c => c.id === id));
+    const def = (base && base._cal && base._cal.id) || barFirst[0];
+    const sorted = [...opts].sort((a, b) => (barFirst.includes(b.id) - barFirst.includes(a.id)));
+    calField = '<select id="fCal">' + sorted.map(c => '<option value="' + esc(c.id) + '"' + (c.id === def ? ' selected' : '') + '>' + esc(c.name) + '</option>').join('') + '</select>';
   }
-  const h = '<h2>' + (e ? 'Randevuyu düzenle' : 'Yeni randevu') + '<button class="x" onclick="closeOv(\'editOv\')">✕</button></h2>' +
-    '<label class="f">Başlık</label><input type="text" id="fTitle" value="' + esc(e ? e.summary : '') + '" placeholder="Örn. METRAGE Dupont">' +
+  const colorId = (base && base.colorId) || '';
+  const h = '<h2>' + (editing ? 'Randevuyu düzenle' : isCopy ? 'Kopya randevu' : 'Yeni randevu') + '<button class="x" data-close>✕</button></h2>' +
+    '<label class="f">Başlık</label><input type="text" id="fTitle" value="' + esc(base ? base.summary : '') + '" placeholder="Örn. METRAGE Dupont">' +
     '<label class="f">Ajanda</label>' + calField +
     '<label class="check"><input type="checkbox" id="fAll"' + (allDay ? ' checked' : '') + '> Tüm gün</label>' +
     '<label class="f">Başlangıç</label><div class="two"><input type="date" id="fSd" value="' + sd + '"><input type="time" id="fSt" value="' + st + '"></div>' +
     '<label class="f">Bitiş</label><div class="two"><input type="date" id="fEd" value="' + ed + '"><input type="time" id="fEt" value="' + et + '"></div>' +
-    '<label class="f">Adres</label><input type="text" id="fLoc" value="' + esc(e ? e.location : '') + '">' +
-    '<label class="f">Not</label><textarea id="fDesc">' + esc(e ? e.description : '') + '</textarea>' +
+    (editing ? '' : '<label class="f">Tekrar</label><select id="fRec"><option value="">Tekrar yok</option><option value="DAILY">Her gün</option><option value="WEEKLY">Her hafta</option><option value="MONTHLY">Her ay</option><option value="YEARLY">Her yıl</option></select>') +
+    '<label class="f">Hatırlatıcılar</label><div id="fRem"></div>' +
+    '<label class="f">Renk</label><div class="sw-row" id="fColor"><button data-c="" title="Ajanda rengi" style="background:linear-gradient(135deg,#fff 45%,#999 50%,#fff 55%)" class="' + (colorId ? '' : 'sel') + '"></button>' +
+      Object.entries(EVENT_COLORS).map(([k, v]) => '<button data-c="' + k + '" style="background:' + v + '" class="' + (String(colorId) === k ? 'sel' : '') + '"></button>').join('') + '</div>' +
+    '<label class="f">Adres</label><input type="text" id="fLoc" value="' + esc(base ? base.location : '') + '">' +
+    '<label class="f">Not</label><textarea id="fDesc">' + esc(base ? base.description : '') + '</textarea>' +
     '<button class="btn primary" id="fSave">Kaydet</button>' +
-    (e ? '<button class="btn danger" id="fDel">Sil</button>' : '') +
-    '<button class="btn plain" onclick="closeOv(\'editOv\')">Vazgeç</button>';
-  $('editSheet').innerHTML = h;
+    '<button class="btn plain" data-close>Vazgeç</button>';
+  openSheet(h);
   const syncAll = () => { const on = $('fAll').checked; $('fSt').style.display = $('fEt').style.display = on ? 'none' : ''; };
   $('fAll').onchange = syncAll; syncAll();
   $('fSd').onchange = () => { if ($('fEd').value < $('fSd').value) $('fEd').value = $('fSd').value; };
+  $('fColor').querySelectorAll('button').forEach(b => b.onclick = () => { $('fColor').querySelectorAll('button').forEach(x => x.classList.remove('sel')); b.classList.add('sel'); });
+  renderRem();
   $('fSave').onclick = saveEvent;
-  if (e) $('fDel').onclick = deleteEvent;
-  closeOv('dayOv');
-  $('editOv').classList.add('show');
+}
+function renderRem(){
+  const box = $('fRem');
+  let h = '<label class="check" style="margin-top:0"><input type="checkbox" id="fRemDef"' + (remState.useDefault ? ' checked' : '') + '> Ajandanın varsayılan hatırlatıcısı</label>';
+  if (!remState.useDefault){
+    h += '<div class="chips" style="margin-top:8px">' + remState.list.map((m, i) => { const f = REMINDERS.find(x => x[0] === m); return '<span class="chip">🔔 ' + (f ? f[1] : m + ' dk önce') + '<b data-i="' + i + '">✕</b></span>'; }).join('') + '</div>';
+    if (remState.list.length < 5) h += '<select id="fRemAdd"><option value="">＋ Hatırlatıcı ekle</option>' + REMINDERS.map(r => '<option value="' + r[0] + '">' + r[1] + '</option>').join('') + '</select>';
+  }
+  box.innerHTML = h;
+  $('fRemDef').onchange = ev => { remState.useDefault = ev.target.checked; renderRem(); };
+  box.querySelectorAll('b[data-i]').forEach(b => b.onclick = () => { remState.list.splice(+b.dataset.i, 1); renderRem(); });
+  if ($('fRemAdd')) $('fRemAdd').onchange = ev => { const v = ev.target.value; if (v !== '' && !remState.list.includes(+v)) remState.list.push(+v); renderRem(); };
 }
 
 async function saveEvent(){
@@ -430,12 +775,17 @@ async function saveEvent(){
   const body = {summary, location: $('fLoc').value.trim(), description: $('fDesc').value};
   if (allDay){ body.start = {date: sd}; body.end = {date: ymd(addDays(parseYmd(ed), 1))}; }
   else { body.start = {dateTime: sd + 'T' + st + ':00', timeZone: TZ}; body.end = {dateTime: ed + 'T' + et + ':00', timeZone: TZ}; }
-  const cal = editing ? editing._cal : calendars.find(c => c.id === $('fCal').value);
+  body.reminders = remState.useDefault ? {useDefault: true} : {useDefault: false, overrides: remState.list.map(m => ({method: 'popup', minutes: m}))};
+  const sel = $('fColor').querySelector('.sel');
+  const colorId = sel ? sel.dataset.c : '';
+  if (colorId) body.colorId = colorId; else if (editing && editing.colorId) body.colorId = null;
+  if ($('fRec') && $('fRec').value) body.recurrence = ['RRULE:FREQ=' + $('fRec').value];
+  const cal = editing ? editing._cal : calObj($('fCal').value);
   if (!cal){ toast('Ajanda seçin'); return; }
   $('fSave').disabled = true;
   try{
     if (DEMO){
-      const ev = {id: editing ? editing.id : 'n' + Date.now(), cal: cal.id, summary: body.summary, location: body.location, description: body.description,
+      const ev = {...body, id: editing ? editing.id : 'n' + Date.now(), cal: cal.id,
         start: allDay ? body.start : {dateTime: new Date(sd + 'T' + st).toISOString()}, end: allDay ? body.end : {dateTime: new Date(ed + 'T' + et).toISOString()}};
       demoEvents = demoEvents.filter(x => x.id !== ev.id); demoEvents.push(ev);
     } else if (editing){
@@ -443,98 +793,179 @@ async function saveEvent(){
     } else {
       await api(cal.account, '/calendars/' + encodeURIComponent(cal.id) + '/events', {method:'POST', body: JSON.stringify(body)});
     }
-    closeOv('editOv'); toast('Kaydedildi ✓');
-    const tt = tabs.find(t => t.id === cal.id);
-    if (tt && !tt.on){ tt.on = true; saveTabs(); renderTabs(); }
-    await loadEvents();
+    evCache.clear();
+    closeSheet(); toast('Kaydedildi ✓');
+    const p = pref(cal.id); if (!p.vis){ p.vis = true; savePrefs(); }
+    refresh();
   }catch(e){ if (e.message !== 'auth') toast('Kaydedilemedi: ' + e.message, 4000); }
   finally{ const b = $('fSave'); if (b) b.disabled = false; }
 }
 
-async function deleteEvent(){
-  if (!editing) return;
-  if (!confirm('"' + (editing.summary || '') + '" silinsin mi?')) return;
-  const cal = editing._cal;
+async function deleteEvent(e){
+  if (!confirm('"' + (e.summary || '') + '" silinsin mi?')) return;
+  const cal = e._cal;
   try{
-    if (DEMO) demoEvents = demoEvents.filter(x => x.id !== editing.id);
-    else await api(cal.account, '/calendars/' + encodeURIComponent(cal.id) + '/events/' + encodeURIComponent(editing.id), {method:'DELETE'});
-    closeOv('editOv'); toast('Silindi'); await loadEvents();
-  }catch(e){ if (e.message !== 'auth') toast('Silinemedi: ' + e.message, 4000); }
+    if (DEMO) demoEvents = demoEvents.filter(x => x.id !== e.id);
+    else await api(cal.account, '/calendars/' + encodeURIComponent(cal.id) + '/events/' + encodeURIComponent(e.id), {method:'DELETE'});
+    evCache.clear(); closeSheet(); toast('Silindi'); refresh();
+  }catch(err){ if (err.message !== 'auth') toast('Silinemedi: ' + err.message, 4000); }
 }
 
-/* ---------- Sol menü (ajandalar) ---------- */
-function openDrawer(){ renderDrawer(); $('drawerOv').classList.add('show'); }
-function closeDrawer(){ $('drawerOv').classList.remove('show'); renderTabs(); loadEvents(); }
+/* ---------- arama / tarihe git ---------- */
+function openSearch(){
+  openSheet('<h2>Ara<button class="x" data-close>✕</button></h2><div class="two"><input type="search" id="sQ" placeholder="Müşteri adı, adres…"><button class="btn primary" id="sGo" style="flex:none;width:auto;margin:0;padding:0 18px">Ara</button></div>' +
+    '<label class="check"><input type="checkbox" id="sAll"> Tüm ajandalarda ara (sadece açık olanlar değil)</label><div id="sRes"></div>');
+  const go = async () => {
+    const q = $('sQ').value.trim(); if (!q) return;
+    $('sRes').innerHTML = '<div class="empty">Aranıyor…</div>';
+    const now = new Date();
+    const cals = $('sAll').checked ? calendars.map(c => calObj(c.id)) : visibleCals();
+    const res = await fetchAll(addDays(now, -365), addDays(now, 730), q, cals);
+    res.sort((a, b) => (eventRange(a).start || eventRange(a).s) - (eventRange(b).start || eventRange(b).s));
+    pool = [];
+    let h = '<div style="font-size:13px;color:#666;margin:10px 0">' + res.length + ' sonuç (1 yıl önce – 2 yıl sonra)</div>';
+    let last = '';
+    for (const e of res){ const d = ymd(eventRange(e).s); if (d !== last){ h += '<div class="dh" style="position:static">' + longDate(eventRange(e).s) + '</div>'; last = d; } h += rowHtml(e); }
+    $('sRes').innerHTML = h;
+  };
+  $('sGo').onclick = go;
+  $('sQ').onkeydown = ev => { if (ev.key === 'Enter') go(); };
+  setTimeout(() => $('sQ').focus(), 100);
+}
+function openGoto(){
+  openSheet('<h2>Tarihe git<button class="x" data-close>✕</button></h2><input type="date" id="gD" value="' + ymd(cur) + '"><button class="btn primary" id="gGo">Git</button>');
+  $('gGo').onclick = () => { const v = $('gD').value; if (!v) return; closeSheet(); cur = parseYmd(v); refresh(); };
+}
+
+/* ---------- ⋮ menü ---------- */
+function openMenu(){
+  const items = [
+    ['today', 'Bugün', ''], ['goto', 'Tarihe git', ''], ['search', 'Ara', ''],
+    ['weekend', 'Hafta sonlarını renklendir', opts.weekend ? '✓' : ''], ['weekNums', 'Hafta numaraları', opts.weekNums ? '✓' : ''],
+    ['print', 'Yazdır', ''], ['sync', 'Şimdi senkronize et', '⟳']];
+  $('menu').innerHTML = items.map(i => '<button data-a="' + i[0] + '">' + i[1] + '<span>' + i[2] + '</span></button>').join('');
+  $('menu').style.display = $('menuBg').style.display = 'block';
+}
+function closeMenu(){ $('menu').style.display = $('menuBg').style.display = 'none'; }
+async function menuAction(a){
+  closeMenu();
+  if (a === 'today'){ cur = dayOnly(new Date()); refresh(); }
+  else if (a === 'goto') openGoto();
+  else if (a === 'search') openSearch();
+  else if (a === 'weekend' || a === 'weekNums'){ opts[a] = !opts[a]; store.set('opts', opts); refresh(); }
+  else if (a === 'print') setTimeout(() => window.print(), 300);
+  else if (a === 'sync'){ evCache.clear(); loading(true); await loadCalendars(); loading(false); refresh(); toast('Senkronize edildi ✓'); }
+}
+
+/* ---------- sol menü ---------- */
+let colorFor = null;
+function openDrawer(){ colorFor = null; renderDrawer(); $('drawerOv').classList.add('show'); }
+function closeDrawer(){ $('drawerOv').classList.remove('show'); refresh(); }
 function renderDrawer(){
-  let h = '<h2>Ajandalar</h2><div class="hint">İşaretlediğiniz ajandalar alttaki çubukta sekme olur. Alttaki sekmeye dokununca o ajanda açılır / kapanır.</div>';
+  let h = '';
+  const today = new Date();
+  const sub = {year: today.getFullYear(), month: MONTHS[today.getMonth()], day: today.getDate() + ' ' + MSHORT[today.getMonth()]};
+  for (const [k, label, ic] of VIEWS) h += '<button class="vbtn' + (view === k ? ' cur' : '') + '" data-v="' + k + '"><span style="width:22px;text-align:center">' + ic + '</span>' + label + '<small>' + (sub[k] || '') + '</small></button>';
+  h += '<div class="vsep"></div><button class="vbtn" data-a="search"><span style="width:22px;text-align:center">🔍</span>Ara</button><button class="vbtn" data-a="goto"><span style="width:22px;text-align:center">📆</span>Tarihe git</button><div class="vsep"></div>';
+  h += '<div class="sec"><div class="hint">☑ kutucuk = takvimde göster · ★ yıldız = alttaki çubukta sekme olsun · ✏️ = renk</div>';
   for (const a of accounts){
     h += '<div class="acc">' + esc(a.email) + (a.needs ? ' ⚠️' : '') + (DEMO ? '' : '<button data-rm="' + esc(a.email) + '">Çıkar</button>') + '</div>';
     const list = calendars.filter(c => c.account === a.email);
     if (!list.length) h += '<div class="hint">Ajanda bulunamadı.</div>';
     for (const c of list){
-      const inTabs = tabs.some(t => t.id === c.id);
-      h += '<label class="cal-item"><input type="checkbox" data-c="' + esc(c.id) + '"' + (inTabs ? ' checked' : '') + ' style="accent-color:' + c.color + '"><span class="sw" style="background:' + c.color + '"></span>' + esc(c.name) + '</label>';
+      const p = pref(c.id), col = p.color || c.color;
+      h += '<div class="cal-item" data-c="' + esc(c.id) + '"><input type="checkbox" class="vis"' + (p.vis ? ' checked' : '') + ' style="accent-color:' + col + '"><span class="nm" style="border-left:4px solid ' + col + ';padding-left:8px">' + esc(c.name) + '</span>' +
+        '<button class="pen">✏️</button><button class="star' + (p.star ? ' on' : '') + '">' + (p.star ? '★' : '☆') + '</button></div>';
+      if (colorFor === c.id){
+        h += '<div class="pal"><div class="sw-row">' + CAL_COLORS.map(cc => '<button data-col="' + cc + '" style="background:' + cc + '" class="' + (cc === col ? 'sel' : '') + '"></button>').join('') +
+          '</div><button class="btn plain" data-reset="1" style="padding:8px;font-size:13px">Google rengine dön</button></div>';
+      }
     }
   }
   if (!DEMO) h += '<button class="btn plain" id="addAcc">＋ Başka Google hesabı ekle</button>';
-  h += '<button class="btn primary" id="drawerDone">Tamam</button>';
+  h += '<button class="btn primary" id="drawerDone">Tamam</button></div>';
+  const sc = $('drawer').scrollTop;
   $('drawer').innerHTML = h;
-  $('drawer').querySelectorAll('input[data-c]').forEach(inp => inp.onchange = () => {
-    const c = calendars.find(x => x.id === inp.dataset.c); if (!c) return;
-    if (inp.checked){ if (!tabs.some(t => t.id === c.id)) tabs.push({id:c.id, account:c.account, name:c.name, color:c.color, on:true}); }
-    else tabs = tabs.filter(t => t.id !== c.id);
-    saveTabs(); renderTabs();
+  $('drawer').scrollTop = sc;
+  const D = $('drawer');
+  D.querySelectorAll('.vbtn[data-v]').forEach(b => b.onclick = () => { view = b.dataset.v; store.set('view', view); closeDrawer(); });
+  D.querySelectorAll('.vbtn[data-a]').forEach(b => b.onclick = () => { $('drawerOv').classList.remove('show'); b.dataset.a === 'search' ? openSearch() : openGoto(); });
+  D.querySelectorAll('.cal-item').forEach(row => {
+    const id = row.dataset.c, p = pref(id);
+    row.querySelector('.vis').onchange = ev => { p.vis = ev.target.checked; savePrefs(); renderTabs(); };
+    row.querySelector('.star').onclick = () => {
+      p.star = !p.star;
+      if (p.star){ if (!order.includes(id)) order.push(id); p.vis = true; } else order = order.filter(x => x !== id);
+      savePrefs(); renderDrawer(); renderTabs();
+    };
+    row.querySelector('.pen').onclick = () => { colorFor = colorFor === id ? null : id; renderDrawer(); };
   });
-  $('drawer').querySelectorAll('button[data-rm]').forEach(b => b.onclick = () => {
+  D.querySelectorAll('.pal [data-col]').forEach(b => b.onclick = () => { pref(colorFor).color = b.dataset.col; savePrefs(); colorFor = null; renderDrawer(); renderTabs(); });
+  D.querySelectorAll('.pal [data-reset]').forEach(b => b.onclick = () => { delete pref(colorFor).color; savePrefs(); colorFor = null; renderDrawer(); renderTabs(); });
+  D.querySelectorAll('button[data-rm]').forEach(b => b.onclick = () => {
     if (!confirm(b.dataset.rm + ' hesabı bu uygulamadan çıkarılsın mı?')) return;
     accounts = accounts.filter(a => a.email !== b.dataset.rm); saveAccounts();
-    tabs = tabs.filter(t => t.account !== b.dataset.rm); saveTabs();
+    const gone = calendars.filter(c => c.account === b.dataset.rm).map(c => c.id);
+    order = order.filter(id => !gone.includes(id)); savePrefs();
     location.reload();
   });
   if ($('addAcc')) $('addAcc').onclick = () => startAuth({});
   $('drawerDone').onclick = closeDrawer;
 }
 
-/* ---------- Olaylar ---------- */
+/* ---------- olaylar ---------- */
 function bind(){
-  $('weekdays').innerHTML = WD.map(w => '<div>' + w + '</div>').join('');
-  $('prevBtn').onclick = () => { cur = new Date(cur.getFullYear(), cur.getMonth() - 1, 1); renderGrid(); loadEvents(); };
-  $('nextBtn').onclick = () => { cur = new Date(cur.getFullYear(), cur.getMonth() + 1, 1); renderGrid(); loadEvents(); };
-  $('todayBtn').onclick = () => { const n = new Date(); cur = new Date(n.getFullYear(), n.getMonth(), 1); renderGrid(); loadEvents(); };
-  $('addBtn').onclick = () => openEdit(null, ymd(new Date()));
+  $('prevBtn').onclick = () => step(-1);
+  $('nextBtn').onclick = () => step(1);
+  $('todayBtn').onclick = () => { cur = dayOnly(new Date()); refresh(); };
+  $('addBtn').onclick = () => openEdit(null, ymd(view === 'day' ? cur : new Date()));
   $('menuBtn').onclick = openDrawer;
-  $('drawerOv').addEventListener('click', ev => { if (ev.target === $('drawerOv')) closeDrawer(); });
+  $('moreBtn').onclick = openMenu;
+  $('menuBg').onclick = closeMenu;
+  $('menu').onclick = ev => { const b = ev.target.closest('button[data-a]'); if (b) menuAction(b.dataset.a); };
   $('loginBtn').onclick = () => startAuth({});
-  $('tabs').onclick = ev => { const b = ev.target.closest('button[data-i]'); if (!b) return; const t = tabs[+b.dataset.i]; t.on = !t.on; saveTabs(); renderTabs(); loadEvents(); };
-  $('grid').onclick = ev => { const c = ev.target.closest('.cell'); if (c) openDay(c.dataset.d); };
-  document.querySelectorAll('.overlay').forEach(o => o.addEventListener('click', ev => { if (ev.target === o) o.classList.remove('show'); }));
+  $('drawerOv').addEventListener('click', ev => { if (ev.target === $('drawerOv')) closeDrawer(); });
+  $('sheetOv').addEventListener('click', ev => { if (ev.target === $('sheetOv')) closeSheet(); });
+  $('tabs').onclick = ev => { const b = ev.target.closest('button[data-id]'); if (!b) return; const p = pref(b.dataset.id); p.vis = !p.vis; savePrefs(); refresh(); };
+  // tıklamalar: randevu, gün, ay
+  const onClick = ev => {
+    const k = ev.target.closest('[data-k]');
+    if (k){ ev.stopPropagation(); openDetail(pool[+k.dataset.k]); return; }
+    if (view === 'month'){ const c = ev.target.closest('.cell'); if (c) openDay(c.dataset.d); return; }
+    if (view === 'year'){
+      const d = ev.target.closest('[data-d]'); if (d){ setView('day', parseYmd(d.dataset.d)); return; }
+      const m = ev.target.closest('[data-m]'); if (m){ setView('month', new Date(cur.getFullYear(), +m.dataset.m, 1)); return; }
+    }
+    if (view === 'week' || view === 'day'){
+      const dh = ev.target.closest('.tg-dh'); if (dh){ setView('day', parseYmd(dh.dataset.day)); return; }
+      const col = ev.target.closest('.tg-col');
+      if (col){ const rect = col.getBoundingClientRect(); const H = rect.height / 24; openEdit(null, col.dataset.day, Math.floor((ev.clientY - rect.top) / H)); }
+    }
+  };
+  $('main').addEventListener('click', onClick);
+  $('sheet').addEventListener('click', ev => { const k = ev.target.closest('[data-k]'); if (k) openDetail(pool[+k.dataset.k]); });
   let sx = null, sy = null;
-  $('grid').addEventListener('touchstart', e => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, {passive:true});
-  $('grid').addEventListener('touchend', e => {
+  $('main').addEventListener('touchstart', e => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, {passive:true});
+  $('main').addEventListener('touchend', e => {
     if (sx === null) return; const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy; sx = null;
-    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5){ (dx < 0 ? $('nextBtn') : $('prevBtn')).click(); }
+    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) step(dx < 0 ? 1 : -1);
   });
-  window.addEventListener('resize', () => renderGrid());
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && accounts.length){ if (!refreshExpired()) loadEvents(); } });
+  window.addEventListener('resize', () => { if (view === 'month') renderBody(); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && accounts.length){ evCache.clear(); if (!refreshExpired()) refresh(); } });
 }
 
 async function init(){
   bind();
-  if (!DEMO && CLIENT_ID.startsWith('BURAYA')){
-    $('welcomeText').textContent = 'Kurulum henüz tamamlanmadı (Google istemci kimliği eksik). Önizleme için adresin sonuna ?demo ekleyin.';
-    $('loginBtn').style.display = 'none'; $('welcome').style.display = 'flex'; return;
-  }
   await handleRedirect();
   if (!accounts.length){ $('welcome').style.display = 'flex'; return; }
   if (refreshExpired()) return;
   updateBanner();
-  calendars = store.get('calCache', []);
-  renderTabs(); renderGrid();
+  calendars = DEMO ? demoCals : store.get('calCache', []);
+  refresh();
   await loadCalendars();
-  autoTabs();
-  renderTabs();
-  if (!tabs.length){ openDrawer(); return; }
-  await loadEvents();
+  autoPrefs();
+  if (!order.length && !Object.values(prefs).some(p => p.vis)){ refresh(); openDrawer(); return; }
+  refresh();
 }
 init();
 </script>
